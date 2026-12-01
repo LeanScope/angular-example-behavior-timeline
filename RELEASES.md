@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.14.0 — 2026-12-01
+
+- **One session runs the whole chain (epic continuation).** The guide starts the entry choreo
+  only. A need at a step that another choreo refines (`solvedScenarioRef`, an *epic*) makes the
+  agent server (0.180.0) continue the **same** session into that choreo and back when it ends;
+  several ways on are asked as a choice ("what next"). The app no longer starts follow-up
+  sessions or guesses the next choreo (`nextChoreo`/`chainFrom` and the planned
+  `session_ending.handOver` are gone). It follows the session's new `choreo` SSE frame
+  (`LeanScopeSessionService.choreoStack` / `runningChoreo`): `GuideService.choreo()` is the
+  choreo running now, `pastFirst` holds once the session left the entry choreo. The 🍱 Inventory
+  is the entry choreo's for the whole session, so nothing is carried between choreos any more.
+  A remembered session is rejoined by its entry choreo; the agent server resumes it wherever it
+  stood.
+- **The Diskussion tab can be bound to a choreo** in Author mode. When the session goes on into
+  that choreo, the app switches to the Diskussion tab (once; clicking tabs stays free). In
+  repository 2449 the cast steps (Moderatorin, Teilnehmende) moved out of 🎒 into the new choreo
+  👥 "Thomas zeigt, wie man die Gruppendiskussion besetzt" (same 🍱 Inventory, Config and Theme),
+  linked 🎒 → 👥 → 🎬 by epics at each "Abschluss" step. Needs an agent server ≥ 0.180.0; an
+  older one stops at 🎒's "Abschluss" and asks there.
+
 ## 0.13.0 — 2026-11-30
 
 - **The login page connects to a repository and a choreo.** After signing in, the user picks one

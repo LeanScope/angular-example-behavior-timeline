@@ -34,8 +34,10 @@ you're on.
    `solvedScenarioRef`). `LEANSCOPE_REPOSITORY_ID` / `LEANSCOPE_CHOREO_SCENARIO_GUID` only
    preselect that choice. Never hardcode a choreo guid in the app.
    - **Follow-up choreos** are linked in the repository, not in `.env`: a need (UserStory) whose
-     `originScenarioStepRef` is a step of choreo A and whose `solvedScenarioRef` is choreo B makes
-     B follow A (`src/app/features/choreo-links/`). Author such needs with `leanscope-graphql`.
+     `originScenarioStepRef` is a step of choreo A and whose `solvedScenarioRef` is choreo B is an
+     *epic*: the agent server continues the same session from that step into B and back (a choice
+     when there are several ways on). The app only follows the session's `choreo` frame; never
+     start a follow-up session from the app. Author such needs with `leanscope-graphql`.
    - **Choreos a UI element opens** (player, analysis, ingest) are bound in the app's Author mode
      (`src/app/features/author/`), per repository, in the browser.
 4. **Test-run it.** Run the choreo once with the `run-a-choreo` skill, so you and the user know

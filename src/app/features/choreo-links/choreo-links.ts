@@ -2,10 +2,15 @@
  * Choreos linked through needs.
  *
  * A need (a LeanScope UserStory) arises at a step of one choreo (`originScenarioStepRef`) and is
- * solved by another choreo (`solvedScenarioRef`). That is how a follow-up choreo is authored in
- * the repository: no guid in the app's configuration, just a need between two choreos.
+ * refined by another choreo (`solvedScenarioRef`): an epic. That is how a follow-up choreo is
+ * authored in the repository: no guid in the app's configuration, just a need between two choreos.
  *
- *   🎒 Datengrundlage ── step "Abschluss" ── need "Ersten Turn erzeugen" ──▶ 🎬 Regie
+ *   🎒 Datengrundlage ── step "Abschluss" ── epic "Gruppendiskussion besetzen" ──▶ 👥 Besetzung
+ *
+ * The agent server follows these links itself (0.180.0, "epic continuation"): the session goes on
+ * into the refining choreo, asks "what next" when there are several ways on, and reports the
+ * running choreo in its `choreo` frame. The app does not decide where a session goes; it reads
+ * the graph only to offer choreos in Author mode and to name them.
  */
 
 /** One need that leads from a step of a choreo to the choreo that solves it. */
@@ -17,8 +22,6 @@ export interface NeedLink {
   originChoreo: string;
   /** The step it arises at, or '' when only the choreo is named. */
   originStep: string;
-  /** The origin step is an end of its choreo (no successors): the need is what comes after it. */
-  atEnd: boolean;
   /** The choreo that solves the need. */
   solvedChoreo: string;
   listIndex: number;
@@ -41,7 +44,7 @@ export const CHOREO_LINKS = `query ChoreoLinks($repositoryId: Int!) {
     userStories(where: { solvedScenarioRef: { neq: null } }) {
       _guid title userNeed listIndex
       originScenarioRef originScenarioStepRef
-      originScenarioStep_ { scenarioRef successorRefs }
+      originScenarioStep_ { scenarioRef }
       solvedScenarioRef
     }
   }
@@ -58,7 +61,7 @@ export interface ChoreoLinksData {
           listIndex?: number | null;
           originScenarioRef?: string | null;
           originScenarioStepRef?: string | null;
-          originScenarioStep_?: { scenarioRef?: string | null; successorRefs?: string[] | null } | null;
+          originScenarioStep_?: { scenarioRef?: string | null } | null;
           solvedScenarioRef?: string | null;
         }[]
       | null;
@@ -82,34 +85,11 @@ export function choreoGraphOf(data: ChoreoLinksData | undefined): ChoreoGraph {
       label: us.title?.trim() || us.userNeed?.trim() || us._guid,
       originChoreo,
       originStep: us.originScenarioStepRef?.trim() ?? '',
-      atEnd: !!us.originScenarioStep_ && (us.originScenarioStep_.successorRefs ?? []).length === 0,
       solvedChoreo,
       listIndex: us.listIndex ?? Number.MAX_SAFE_INTEGER,
     });
   }
   return { choreos, links };
-}
-
-/**
- * The choreo that follows `choreo` when it reached its end: the one solving a need that arises
- * in it. A need at an end step comes first, then the authored order (listIndex). Null: none.
- */
-export function nextChoreo(links: readonly NeedLink[], choreo: string | null): string | null {
-  if (!choreo) return null;
-  const candidates = links
-    .filter((link) => link.originChoreo === choreo)
-    .sort((a, b) => Number(b.atEnd) - Number(a.atEnd) || a.listIndex - b.listIndex);
-  return candidates[0]?.solvedChoreo ?? null;
-}
-
-/** The row of choreos the guide runs: the entry, then each `nextChoreo`, without repeats. */
-export function chainFrom(links: readonly NeedLink[], entry: string): string[] {
-  const chain: string[] = [];
-  for (let choreo: string | null = entry.trim() || null; choreo && !chain.includes(choreo); ) {
-    chain.push(choreo);
-    choreo = nextChoreo(links, choreo);
-  }
-  return chain;
 }
 
 /** Every choreo reachable from `entry` through needs (the entry first), breadth first. */

@@ -3,9 +3,7 @@ import { LeanScopeConnectionService } from '../../leanscope/leanscope-connection
 import { RepositoryResourcesService } from '../../leanscope/repository-resources.service';
 import {
   CHOREO_LINKS,
-  chainFrom,
   choreoGraphOf,
-  nextChoreo,
   reachableFrom,
   type ChoreoGraph,
   type ChoreoInfo,
@@ -28,8 +26,6 @@ export class ChoreoLinksService {
 
   /** Every choreo of the repository. */
   readonly choreos = computed(() => this.graph().choreos);
-  /** The connected entry choreo, then each one that follows it through a need. */
-  readonly chain = computed(() => chainFrom(this.graph().links, this.connection.choreoScenarioGuid()));
   /** Every choreo reachable from the entry through needs, the entry first. */
   readonly reachable = computed(() =>
     reachableFrom(this.graph().links, this.connection.choreoScenarioGuid()),
@@ -53,11 +49,6 @@ export class ChoreoLinksService {
       : Promise.resolve();
     this.loaded = { repositoryId, done };
     return done;
-  }
-
-  /** The choreo that follows `choreo` through a need, or null. */
-  next(choreo: string | null): string | null {
-    return nextChoreo(this.graph().links, choreo);
   }
 
   /** A choreo's title, or its guid. */

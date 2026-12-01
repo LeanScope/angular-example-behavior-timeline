@@ -127,16 +127,25 @@ opened the app with (`?theme=`), and while the session asks for an input, the mi
 sits next to the place where it is answered. While the guide only explains, it sits at its home
 position.
 
-The guide leads through the process as a row of choreos (`src/app/features/guide/`), each run as
-a session of its own: when one reaches its authored end the next one starts and the widget
-follows. The first is the entry choreo chosen at login (e.g. the data basis: documents,
-moderator, participants). Each next one is linked to the one before it **by a need in the
-repository** (`src/app/features/choreo-links/`): a UserStory whose `originScenarioStepRef` is a
-step of the running choreo and whose `solvedScenarioRef` is the next choreo. A need at an end step
-(no successors) wins, then the authored order. In the Stadtwerke repository, the need "Ersten Turn
-erzeugen" at the step "Abschluss" of 🎒 leads to "🎬 Thomas zeigt, wie man Regie für einen ersten
-Turn führt". The choreos reference the same 🍱 Inventory, so the cast picked in the first is there
-in the second. The login page offers only root choreos: those no need names as `solvedScenarioRef`.
+The guide leads through the process in **one session** (`src/app/features/guide/`), started
+with the entry choreo chosen at login (e.g. the data basis: documents, Screener, stimuli). The
+choreos that follow are linked to it **by needs in the repository**
+(`src/app/features/choreo-links/`): a UserStory whose `originScenarioStepRef` is a step of the
+running choreo and whose `solvedScenarioRef` is another choreo is an *epic* that choreo refines.
+The agent server (≥ 0.180.0, "epic continuation") follows these links itself: when the session
+leaves such a step it continues, in the same session, into the refining choreo and returns when
+that one ends. One way on is taken without a question; several ways on (several epics, or an
+epic refined by several child needs) become a choice, "what do you want to do next". The
+session's `choreo` SSE frame names the running choreo (`LeanScopeSessionService.runningChoreo`),
+and the guide and the widget follow it. The app never decides where the session goes.
+
+In the Stadtwerke repository the chain is 🎒 Datengrundlage (Angebot, Leitfaden, Screener,
+Stimuli) → epic "Gruppendiskussion besetzen" → 👥 Besetzung (Moderatorin, Teilnehmende) → epic
+"Ersten Turn erzeugen" → 🎬 Regie für den ersten Turn; each epic arises at the "Abschluss" step
+of the choreo before. The session keeps the entry choreo's 🍱 Inventory throughout, so the cast
+picked in 👥 is there in 🎬. A need without an origin step (e.g. 🎒 → Player, Analyse) only
+relates two choreos: it is no epic and continues nothing, but it keeps the related choreo off the
+login page, which offers only root choreos (those no need names as `solvedScenarioRef`).
 
 ## Author mode
 
@@ -144,8 +153,9 @@ in the second. The login page offers only root choreos: those no need names as `
 outlined element binds it anew (`src/app/features/author/`). Two kinds of binding:
 
 - **An area opens a choreo** (🎬): the **Studie** tab (the ingest choreo that reads the
-  documents in), the **Analyse** tab (the analysis choreo) and **Abspielen** (the player
-  choreo). The choice lists the choreos linked to the entry through needs first.
+  documents in), the **Diskussion** tab (the choreo that prepares the discussion, e.g. 👥: when
+  the session goes on into it, the app switches to that tab), the **Analyse** tab (the analysis choreo) and
+  **Abspielen** (the player choreo). The choice lists the choreos linked to the entry through needs first.
 - **A slot answers a facet key** (🔑): each document drop zone answers the question that asks for
   exactly its key (defaults: `brief`, `document`, `screener`, `stimuli`). The choice offers the
   keys the running choreos asked for, the defaults, or one typed in. The cast tracks of the

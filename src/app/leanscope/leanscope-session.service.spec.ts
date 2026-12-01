@@ -265,6 +265,24 @@ describe('LeanScopeSessionService', () => {
     expect(service.actors()).toEqual([]);
   });
 
+  it('knows which choreo runs from the choreo frame, and forgets it on stop', async () => {
+    const { server, service } = setup();
+    await service.start();
+    expect(service.runningChoreo()).toBeNull();
+
+    server.emit('choreo', { stack: [{ scenarioGuid: 'entry' }, { scenarioGuid: 'cast', epicNeedGuid: 'need' }] });
+    await vi.waitFor(() => expect(service.runningChoreo()).toBe('cast'));
+    expect(service.choreoStack().map((f) => f.scenarioGuid)).toEqual(['entry', 'cast']);
+    // A malformed frame changes nothing.
+    server.emit('choreo', { stack: [] });
+    server.emit('step', step('a', 'Hello'));
+    await vi.waitFor(() => expect(service.steps().length).toBe(1));
+    expect(service.runningChoreo()).toBe('cast');
+
+    service.stop();
+    expect(service.choreoStack()).toEqual([]);
+  });
+
   it('explains an unknown session token', async () => {
     const { service } = setup();
     expect(await service.attach('unknown')).toBe(false);

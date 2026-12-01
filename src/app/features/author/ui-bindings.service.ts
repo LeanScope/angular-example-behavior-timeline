@@ -7,6 +7,7 @@ import { LeanScopeConnectionService } from '../../leanscope/leanscope-connection
  */
 export const BINDABLE_ELEMENTS = {
   'study.tab': 'Studie (Einlese-Choreo für die Unterlagen)',
+  'discussion.tab': 'Diskussion (Choreo, die die Diskussion vorbereitet)',
   'analysis.tab': 'Analyse (Analyse-Choreo)',
   'player.play': 'Abspielen (Player-Choreo)',
 } as const;

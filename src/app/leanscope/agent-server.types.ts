@@ -135,6 +135,29 @@ export interface SessionEndingFrame {
   error?: { code?: string; message?: string } | null;
 }
 
+/** One running choreo of a session's call stack (see `ChoreoFrame`). */
+export interface ChoreoStackFrame {
+  scenarioGuid: string;
+  /** The choreo's entry step. */
+  initialStepGuid?: string;
+  /** Where the calling choreo continues once this one ends; absent for the root. */
+  returnStateId?: string;
+  /** The epic (a need this choreo refines) the session continued into this choreo for. */
+  epicNeedGuid?: string;
+  /** The calling choreo's step the epic arose at. */
+  epicStepGuid?: string;
+}
+
+/**
+ * `choreo` frame: which choreos the session runs, root first, the running one last. A session
+ * continues into the choreo that refines a need of its step (an epic) and returns when that one
+ * ends, all in the same session. A whole stack each time, also replayed on connect. Agent
+ * servers before 0.180.0 do not send it.
+ */
+export interface ChoreoFrame {
+  stack: ChoreoStackFrame[];
+}
+
 /** One persona of the repository, as the `actors` frame lists them. */
 export interface ActorRef {
   guid: string;

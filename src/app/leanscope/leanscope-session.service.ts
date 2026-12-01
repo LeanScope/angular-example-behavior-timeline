@@ -12,6 +12,8 @@ import type {
   PendingStep,
   SessionConfig,
   SessionEndingFrame,
+  ChoreoFrame,
+  ChoreoStackFrame,
   SessionRequest,
   SessionResponse,
   SpeakMode,
@@ -73,6 +75,7 @@ export class LeanScopeSessionService {
   private readonly _session = signal<SessionResponse | null>(null);
   private readonly _error = signal<string | null>(null);
   private readonly _endReason = signal<EndReason | null>(null);
+  private readonly _choreoStack = signal<ChoreoStackFrame[]>([]);
   private readonly _uploads = signal<Record<string, UploadState>>({});
   private readonly _actors = signal<ActorRef[]>([]);
   private readonly _undoState = signal<UndoState>({ canUndo: false, canRedo: false });
@@ -90,6 +93,14 @@ export class LeanScopeSessionService {
   readonly session = this._session.asReadonly();
   readonly error = this._error.asReadonly();
   readonly endReason = this._endReason.asReadonly();
+  /**
+   * Which choreos the session runs, root first (from the `choreo` frame): the session continues
+   * into the choreo that refines a need of its step, and returns when that one ends. Empty until
+   * the agent server reports it (older ones never do).
+   */
+  readonly choreoStack = this._choreoStack.asReadonly();
+  /** The choreo running now (the top of `choreoStack`), or null when not reported. */
+  readonly runningChoreo = computed(() => this._choreoStack().at(-1)?.scenarioGuid ?? null);
   /**
    * The repository's personas (guid, name, portrait), from the session's `actors` frame. Steps
    * name their speaker by guid only; this is how to show a name and a face for it.
@@ -389,6 +400,7 @@ export class LeanScopeSessionService {
     this._session.set(null);
     this._error.set(null);
     this._endReason.set(null);
+    this._choreoStack.set([]);
     this._uploads.set({});
     this._actors.set([]);
     this._undoState.set({ canUndo: false, canRedo: false });
@@ -464,6 +476,12 @@ export class LeanScopeSessionService {
       case 'actors': {
         const actors = (frame.data as ActorsFrame | null)?.actors;
         if (Array.isArray(actors)) this._actors.set(actors.filter((a) => a?.guid && a.name));
+        break;
+      }
+      case 'choreo': {
+        const stack = (frame.data as ChoreoFrame | null)?.stack;
+        if (Array.isArray(stack) && stack.length && stack.every((f) => typeof f?.scenarioGuid === 'string'))
+          this._choreoStack.set(stack);
         break;
       }
       case 'undo_state': {

@@ -9,19 +9,21 @@ import type {
 import { LeanScopeConnectionService } from '../../leanscope/leanscope-connection.service';
 import type { SessionState } from '../../leanscope/leanscope-session.service';
 import { SupportWidget } from '../../leanscope/ui/support-widget';
-import { ChoreoLinksService } from '../choreo-links/choreo-links.service';
 import { GUIDE_SESSION_FACTORY, GuideService } from './guide.service';
 
-function setup(options: { director?: string; gone?: string; resets?: InventoryResetOutcome[] } = {}) {
+function setup(options: { gone?: string; resets?: InventoryResetOutcome[]; attached?: string } = {}) {
   const resets = [...(options.resets ?? [])];
   const state = signal<SessionState>('idle');
   const endReason = signal<EndReason | null>(null);
+  // The top of the session's `choreo` stack, as the agent server reports it.
+  const runningChoreo = signal<string | null>(null);
   const sessionOf = signal<SessionResponse | null>(null);
   const listeners: ((frame: SseFrame) => void)[] = [];
   let started = 0;
   const session = {
     state,
     endReason,
+    runningChoreo,
     session: sessionOf,
     pendingQuestion: signal(null),
     start: vi.fn(async (overrides?: { choreoScenarioGuid?: string; sessionScenarioGuid?: string }) => {
@@ -33,6 +35,7 @@ function setup(options: { director?: string; gone?: string; resets?: InventoryRe
       }
       state.set('working');
       endReason.set(null);
+      runningChoreo.set(null);
       sessionOf.set({
         sessionId: '',
         sessionScenarioGuid: overrides?.sessionScenarioGuid ?? `scenario-${started}`,
@@ -48,7 +51,7 @@ function setup(options: { director?: string; gone?: string; resets?: InventoryRe
       return true;
     }),
     resetInventory: vi.fn(async (): Promise<InventoryResetOutcome> => resets.shift() ?? { ok: true, cleared: ['offer'] }),
-    sessionConfig: vi.fn(async () => ({ choreoScenarioGuid: 'entry' })),
+    sessionConfig: vi.fn(async () => ({ choreoScenarioGuid: options.attached ?? 'entry' })),
     begin: vi.fn(async () => undefined),
     stop: vi.fn(() => {
       state.set('idle');
@@ -61,22 +64,11 @@ function setup(options: { director?: string; gone?: string; resets?: InventoryRe
   };
   const widget = { available: true, show: vi.fn(), hide: vi.fn(), anchorTo: vi.fn() };
   const connection = { repositoryId: signal('1'), choreoScenarioGuid: signal('entry') };
-  // The entry and, through a need, the director choreo (none when `director` is '').
-  const chain = signal(['entry', options.director ?? 'director'].filter(Boolean));
-  const links = {
-    chain,
-    load: vi.fn(async () => undefined),
-    next: (choreo: string | null) => {
-      const index = choreo ? chain().indexOf(choreo) : -1;
-      return index === -1 ? null : (chain()[index + 1] ?? null);
-    },
-  };
   TestBed.configureTestingModule({
     providers: [
       { provide: GUIDE_SESSION_FACTORY, useValue: () => session },
       { provide: SupportWidget, useValue: widget },
       { provide: LeanScopeConnectionService, useValue: connection },
-      { provide: ChoreoLinksService, useValue: links },
     ],
   });
   const guide = TestBed.inject(GuideService);
@@ -86,7 +78,12 @@ function setup(options: { director?: string; gone?: string; resets?: InventoryRe
     TestBed.tick();
   };
   const frame = (event: string, data: unknown) => listeners.forEach((l) => l({ event, data }));
-  return { guide, session, widget, end, frame };
+  /** The session went on into `choreo` (an epic), as its `choreo` frame says. */
+  const enter = (choreo: string) => {
+    runningChoreo.set(choreo);
+    TestBed.tick();
+  };
+  return { guide, session, widget, end, frame, enter };
 }
 
 describe('GuideService', () => {
@@ -105,49 +102,42 @@ describe('GuideService', () => {
     });
   });
 
-  it('goes on to the next choreo when one reaches its authored end, and the widget follows', async () => {
-    const { guide, session, widget, end } = setup();
+  it('follows the session into the choreo the agent server continues it in', async () => {
+    const { guide, session, enter, end } = setup();
     await guide.start();
-    end('terminal');
-    await vi.waitFor(() => expect(session.start).toHaveBeenLastCalledWith({ choreoScenarioGuid: 'director' }));
-    TestBed.tick();
+    expect(guide.pastFirst()).toBe(false);
+    enter('cast');
+    expect(guide.choreo()).toBe('cast');
+    expect(guide.pastFirst()).toBe(true);
+    enter('director');
     expect(guide.choreo()).toBe('director');
-    expect(widget.show).toHaveBeenLastCalledWith('tok-2', expect.anything());
-
-    // The last choreo's end starts nothing more.
+    // The agent server carries the session on: the guide never starts another one.
     end('terminal');
-    expect(session.start).toHaveBeenCalledTimes(2);
-  });
-
-  it('stays where it is when a choreo ends any other way, or is the last', async () => {
-    const { guide, session, end } = setup();
-    await guide.start();
-    end('error');
     expect(session.start).toHaveBeenCalledTimes(1);
-
-    TestBed.resetTestingModule();
-    const alone = setup({ director: '' });
-    await alone.guide.start();
-    alone.end('terminal');
-    expect(alone.session.start).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps what the Inventory remembers across choreos', async () => {
-    const { guide, frame, end } = setup();
+  it('keeps what the Inventory remembers across choreos of the session', async () => {
+    const { guide, frame, enter } = setup();
     await guide.start();
     frame('inventory', { rows: [{ facetGuid: 'f', label: 'Moderatorin', values: { 'moderator[0]': 'm1' } }] });
     expect(guide.answers()).toEqual({ moderator: ['m1'] });
-    end('terminal');
+    enter('cast');
     expect(guide.answers()).toEqual({ moderator: ['m1'] });
   });
 
-  it('follows an attached session and knows which of its choreos it runs', async () => {
-    const { guide, session, end } = setup();
+  it('follows an attached session of its entry choreo, and no other', async () => {
+    const { guide, session, enter } = setup();
     await guide.attach('given');
     expect(session.begin).toHaveBeenCalled();
     expect(guide.choreo()).toBe('entry');
-    end('terminal');
-    await vi.waitFor(() => expect(session.start).toHaveBeenCalledWith({ choreoScenarioGuid: 'director' }));
+    enter('cast');
+    expect(guide.choreo()).toBe('cast');
+
+    TestBed.resetTestingModule();
+    const foreign = setup({ attached: 'other' });
+    await foreign.guide.attach('given');
+    foreign.enter('cast');
+    expect(foreign.guide.choreo()).toBeNull();
   });
 
   it('hides the widget while suppressed and without a session', async () => {
@@ -179,22 +169,19 @@ describe('GuideService', () => {
     place.remove();
   });
 
-  it('rejoins the session this browser remembers, of the choreo it ran', async () => {
+  it('rejoins the session this browser remembers, wherever the agent server resumes it', async () => {
     const first = setup();
     await first.guide.start();
-    first.frame('inventory', { rows: [{ facetGuid: 'f', label: 'Teilnehmende', values: { 'participants[0]': 'p1' } }] });
-    first.end('terminal');
-    await vi.waitFor(() => expect(first.guide.choreo()).toBe('director'));
-    expect(first.guide.pastFirst()).toBe(true);
-    await vi.waitFor(() => expect(first.session.start).toHaveBeenCalledTimes(2));
+    first.enter('cast');
 
     TestBed.resetTestingModule();
     const again = setup();
     await again.guide.start();
-    expect(again.session.start).toHaveBeenCalledWith({ choreoScenarioGuid: 'director', sessionScenarioGuid: 'scenario-2' });
-    expect(again.guide.choreo()).toBe('director');
-    // What the first choreo was told is still known, though this session never heard it.
-    expect(again.guide.answers()).toEqual({ participants: ['p1'] });
+    expect(again.session.start).toHaveBeenCalledWith({ choreoScenarioGuid: 'entry', sessionScenarioGuid: 'scenario-1' });
+    // The resumed session reports where it stands.
+    again.enter('cast');
+    expect(again.guide.choreo()).toBe('cast');
+    expect(again.guide.pastFirst()).toBe(true);
   });
 
   it('begins anew when the remembered session is gone, and on restart', async () => {
@@ -214,12 +201,11 @@ describe('GuideService', () => {
     expect(fresh.session.start).toHaveBeenCalledWith({ choreoScenarioGuid: 'entry' });
   });
 
-  it('resets the data basis on the live session, then begins anew at the first choreo', async () => {
-    const { guide, session, end, frame } = setup();
+  it('resets the data basis on the live session, then begins anew at the entry choreo', async () => {
+    const { guide, session, enter, frame } = setup();
     await guide.start();
     frame('inventory', { rows: [{ coordinate: 'participants', values: ['p1'] }] });
-    end('terminal');
-    await vi.waitFor(() => expect(guide.choreo()).toBe('director'));
+    enter('director');
 
     expect(await guide.resetData()).toEqual({ ok: true, cleared: ['offer'] });
     expect(session.resetInventory).toHaveBeenCalledTimes(1);

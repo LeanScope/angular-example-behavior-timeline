@@ -369,7 +369,7 @@ export class DiscussionPage implements OnInit {
       const settled = this.guide.pastFirst();
       // Untracked: showing them writes the store's own signals, which this effect must not follow.
       untracked(() => {
-        // The next choreo's session starts with nothing handed over: what is shown stays.
+        // Once settled, nothing new is handed over: what is shown stays.
         if (files.length === 0 && settled) return;
         this.store.showHanded(files);
       });
@@ -390,6 +390,16 @@ export class DiscussionPage implements OnInit {
     effect(() => {
       if (this.guidesHanded() === 0) return;
       untracked(() => this.scheduleGuideRead());
+    });
+    // When the session goes on into the choreo bound to the Diskussion tab (Author mode), that
+    // tab follows. Only on the change: the user may switch tabs freely afterwards.
+    let followed: string | null = null;
+    effect(() => {
+      const choreo = this.guide.choreo();
+      const bound = this.bindings.choreo('discussion.tab');
+      if (choreo === followed) return;
+      followed = choreo;
+      if (choreo && choreo === bound) untracked(() => this.show('discussion'));
     });
     // What the repository keeps of the data basis: read when the guide starts or rejoins, and
     // again once the first choreo has settled it.
@@ -485,7 +495,7 @@ export class DiscussionPage implements OnInit {
    * this browser remembers.
    */
   private async loadBasis(): Promise<void> {
-    const choreo = this.guide.choreos()[0];
+    const choreo = this.guide.entry();
     if (!choreo || !this.resources.available) return;
     void this.readUploadedGuide();
     const run = ++this.basisRun;
@@ -529,7 +539,7 @@ export class DiscussionPage implements OnInit {
 
   /** Reads the Leitfaden the worker wrote for the first choreo's Inventory into the store. */
   private async readUploadedGuide(): Promise<void> {
-    const choreo = this.guide.choreos()[0];
+    const choreo = this.guide.entry();
     if (!choreo) return;
     const count = await this.store.refreshGuide(choreo);
     // A file the worker did not take for a guide keeps saying so, even while an older guide shows.
