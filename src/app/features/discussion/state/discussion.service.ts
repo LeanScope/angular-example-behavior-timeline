@@ -39,7 +39,7 @@ export interface RosterEntry {
 
 /**
  * The simulated group discussion: the guide's session (see `GuideService`; its first chapter is the
- * configured choreo, LEANSCOPE_CHOREO_SCENARIO_GUID), shown as a transcript on the timeline.
+ * entry choreo chosen at login), shown as a transcript on the timeline.
  *
  * Who takes part:
  * - The study's participants (screener), when the study query delivers them.

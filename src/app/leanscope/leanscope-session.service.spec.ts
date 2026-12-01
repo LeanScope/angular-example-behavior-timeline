@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { Step } from './agent-server.types';
 import { LEANSCOPE_CONFIG, LEANSCOPE_FETCH, type LeanScopeConfig } from './leanscope.config';
 import { LeanScopeAuthService } from './leanscope-auth.service';
+import { LeanScopeConnectionService } from './leanscope-connection.service';
 import { LeanScopeSessionService } from './leanscope-session.service';
 
 const SERVER = 'https://agents.example';
@@ -98,6 +99,14 @@ function setup(server = fakeServer(), cfg = config, jwt: string | null = 'login-
     providers: [
       { provide: LEANSCOPE_CONFIG, useValue: cfg },
       { provide: LeanScopeAuthService, useValue: authOf(jwt) },
+      // The repository and entry choreo the user connected to (here: the config's preselection).
+      {
+        provide: LeanScopeConnectionService,
+        useValue: {
+          repositoryId: () => cfg.repositoryId ?? '',
+          choreoScenarioGuid: () => cfg.choreoScenarioGuid ?? '',
+        },
+      },
       { provide: LEANSCOPE_FETCH, useValue: server.fetchFn },
     ],
   });
@@ -196,11 +205,19 @@ describe('LeanScopeSessionService', () => {
   });
 
   it('does not call the server while configuration is missing', async () => {
+    const { server, service } = setup(fakeServer(), { ...config, supabaseUrl: '' });
+    await service.start();
+    expect(server.fetchFn).not.toHaveBeenCalled();
+    expect(service.state()).toBe('error');
+    expect(service.error()).toContain('LEANSCOPE_SUPABASE_URL');
+  });
+
+  it('does not call the server before a repository is chosen', async () => {
     const { server, service } = setup(fakeServer(), { ...config, repositoryId: '' });
     await service.start();
     expect(server.fetchFn).not.toHaveBeenCalled();
     expect(service.state()).toBe('error');
-    expect(service.error()).toContain('LEANSCOPE_REPOSITORY_ID');
+    expect(service.error()).toContain('Choose a repository');
   });
 
   it('does not call the server while nobody is signed in', async () => {

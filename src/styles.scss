@@ -100,3 +100,37 @@ code {
     color: var(--role-ink, var(--color-surface));
   }
 }
+
+// Author mode (features/author): an element that opens a choreo shows which one, and takes a
+// click to choose it instead of doing its own thing.
+.author-bindable {
+  position: relative;
+  outline: 2px dashed var(--color-text);
+  outline-offset: 2px;
+  cursor: alias !important;
+}
+.author-bindable.author-unbound {
+  outline-color: var(--color-danger);
+}
+.author-bindable::after {
+  content: attr(data-author-binding);
+  position: absolute;
+  top: -0.9rem;
+  left: 0;
+  z-index: 50;
+  max-width: 18rem;
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.author-bindable.author-unbound::after {
+  background: var(--color-danger);
+}

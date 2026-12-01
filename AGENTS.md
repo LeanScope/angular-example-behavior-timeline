@@ -27,10 +27,17 @@ you're on.
      enables it), then starts a new session.
 2. **Pick the choreo.** List the choreos in the repository and let the user pick one, or create one
    with the `model-a-choreo` skill when the user describes a new use case.
-3. **Configure the app.** Ask the user to copy `.env.example` to `.env` and fill in the choreo's
-   `_guid` (`LEANSCOPE_CHOREO_SCENARIO_GUID`) and the repository id (`LEANSCOPE_REPOSITORY_ID`;
-   give them both values) and the login values themselves (see "Secrets"). Don't hardcode the guid in `src/environments/environment.ts`: it
-   depends on the user's repository.
+3. **Configure the app.** Ask the user to copy `.env.example` to `.env` and fill in the login
+   values themselves (see "Secrets"). The repository and the entry choreo are not configuration:
+   the user picks them on the login page after signing in (`LeanScopeConnectionService`), from
+   the repositories their login reaches and the root choreos in it (those no need names as
+   `solvedScenarioRef`). `LEANSCOPE_REPOSITORY_ID` / `LEANSCOPE_CHOREO_SCENARIO_GUID` only
+   preselect that choice. Never hardcode a choreo guid in the app.
+   - **Follow-up choreos** are linked in the repository, not in `.env`: a need (UserStory) whose
+     `originScenarioStepRef` is a step of choreo A and whose `solvedScenarioRef` is choreo B makes
+     B follow A (`src/app/features/choreo-links/`). Author such needs with `leanscope-graphql`.
+   - **Choreos a UI element opens** (player, analysis, ingest) are bound in the app's Author mode
+     (`src/app/features/author/`), per repository, in the browser.
 4. **Test-run it.** Run the choreo once with the `run-a-choreo` skill, so you and the user know
    what it asks and in which order before building screens.
 5. **Plan the MVP.** Read the Scenario, its ScenarioSteps, Personas and UserStories through
@@ -49,8 +56,8 @@ you're on.
 - The app holds no secret. Its user signs in with their LeanScope account
   (`LeanScopeAuthService`), and the agent server runs the session on its own keys when that user
   reaches the repository. Never add a token or an LLM key to the app's configuration again.
-- `.env` (names in `.env.example`) has two parts: the app's settings (choreo guids, repository
-  id, login URL and anon key; not secrets) and the secrets for your own MCP servers (token, LLM
+- `.env` (names in `.env.example`) has two parts: the app's settings (login URL and anon key,
+  optional preselected repository and choreo; not secrets) and the secrets for your own MCP servers (token, LLM
   keys). Never open, read, print or edit `.env`, not even to check a value. If you need to know
   which names are set, run `node scripts/sync-env.mjs`: it lists names, never values. The
   `/setup` page of the running app also lists what's missing.

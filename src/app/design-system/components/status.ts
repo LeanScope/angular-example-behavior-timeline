@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export type DsStatusState = 'demo' | 'ready' | 'thinking' | 'error' | 'idle';
 
 /**
- * A status light with its label ("● Demo"). On small screens only the light shows; the label
- * stays for screen readers and in the tooltip.
+ * A status light with its label ("● Demo"). On small screens, or `compact`, only the light
+ * shows; the label stays for screen readers and in the tooltip.
  */
 @Component({
   selector: 'ds-status',
@@ -14,6 +14,7 @@ export type DsStatusState = 'demo' | 'ready' | 'thinking' | 'error' | 'idle';
     role: 'status',
     '[attr.data-state]': 'state()',
     '[attr.title]': 'title() || label()',
+    '[class.compact]': 'compact()',
   },
   styles: `
     :host {
@@ -46,6 +47,13 @@ export type DsStatusState = 'demo' | 'ready' | 'thinking' | 'error' | 'idle';
     :host([data-state='demo'])::before {
       background: var(--color-warning);
     }
+    :host(.compact) .label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
     @media (max-width: 36rem) {
       .label {
         position: absolute;
@@ -70,4 +78,6 @@ export class DsStatus {
   readonly label = input.required<string>();
   /** A longer explanation for the tooltip (default: the label). */
   readonly title = input<string | null>(null);
+  /** Only the light; the label is for screen readers and the tooltip. */
+  readonly compact = input(false);
 }

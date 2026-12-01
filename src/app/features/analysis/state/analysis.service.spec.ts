@@ -1,7 +1,7 @@
+import { UiBindingsService } from '../../author/ui-bindings.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { PendingQuestion, Step } from '../../../leanscope/agent-server.types';
-import { APP_ENV, EMPTY_APP_ENV } from '../../app-env';
 import { ANALYSIS_SESSION_FACTORY, AnalysisService } from './analysis.service';
 import { exchangesFromSteps } from './session-exchanges';
 
@@ -60,7 +60,7 @@ describe('AnalysisService', () => {
     TestBed.configureTestingModule({
       providers: [
         AnalysisService,
-        { provide: APP_ENV, useValue: { ...EMPTY_APP_ENV, analysisChoreoGuid: guid } },
+        { provide: UiBindingsService, useValue: { choreo: (id: string) => (id === 'analysis.tab' ? guid : '') } },
         { provide: ANALYSIS_SESSION_FACTORY, useValue: () => session },
       ],
     });

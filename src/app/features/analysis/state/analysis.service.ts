@@ -1,3 +1,4 @@
+import { UiBindingsService } from '../../author/ui-bindings.service';
 import {
   DestroyRef,
   Injectable,
@@ -8,7 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import type { LeanScopeSessionService } from '../../../leanscope/leanscope-session.service';
-import { APP_ENV } from '../../app-env';
 import { createSession, when } from '../../discussion/state/session-factory';
 import type { ParsedAnswer } from '../finding/finding.types';
 import { parseAnswer } from '../finding/parse-finding';
@@ -56,14 +56,14 @@ export interface AnalysisEntry {
 }
 
 /**
- * The analysis choreo (APP_ANALYSIS_CHOREO_GUID): one session that answers question after question
+ * The analysis choreo (bound to „Analyse“ in Author mode): one session that answers question after question
  * about the study, each answer with a ```finding block. Started the first time the Analyse tab
  * asks for it, stopped with the page.
  */
 @Injectable()
 export class AnalysisService {
   private readonly injector = inject(Injector);
-  private readonly env = inject(APP_ENV);
+  private readonly bindings = inject(UiBindingsService);
   private readonly createSession = inject(ANALYSIS_SESSION_FACTORY);
   private readonly session = signal<LeanScopeSessionService | null>(null);
   /**
@@ -72,7 +72,10 @@ export class AnalysisService {
    */
   private readonly sent = signal<{ question: string; after: number } | null>(null);
 
-  readonly configured = !!this.env.analysisChoreoGuid.trim();
+  /** An analysis choreo is bound (Author mode, „Analyse“). */
+  get configured(): boolean {
+    return !!this.bindings.choreo('analysis.tab');
+  }
   /** The tool the analysis is using right now (German), or null before the first one. */
   readonly activity = signal<string | null>(null);
   /** When the current question was sent (ms), for the elapsed seconds. */
@@ -123,7 +126,7 @@ export class AnalysisService {
       const beat = frame.data as { phase?: string; toolName?: string; title?: string };
       if (beat.phase === 'start') this.activity.set(activityLabel(beat.toolName, beat.title));
     });
-    void session.start({ choreoScenarioGuid: this.env.analysisChoreoGuid.trim() });
+    void session.start({ choreoScenarioGuid: this.bindings.choreo('analysis.tab') });
   }
 
   /** Sends a question as soon as the session asks for one. */

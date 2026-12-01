@@ -1,3 +1,4 @@
+import { LeanScopeConnectionService } from '../../../leanscope/leanscope-connection.service';
 import { TestBed } from '@angular/core/testing';
 import { LEANSCOPE_CONFIG, LEANSCOPE_FETCH, type LeanScopeConfig } from '../../../leanscope/leanscope.config';
 import { LeanScopeAuthService } from '../../../leanscope/leanscope-auth.service';
@@ -61,6 +62,7 @@ function setup(respond: (url: string) => Response) {
     providers: [
       { provide: LEANSCOPE_CONFIG, useValue: { agentServerUrl: SERVER, repositoryId: '42' } as LeanScopeConfig },
       { provide: LeanScopeAuthService, useValue: { signedIn: () => true, bearer: async () => 'login-jwt' } },
+      { provide: LeanScopeConnectionService, useValue: { repositoryId: () => '42' } },
       { provide: LEANSCOPE_FETCH, useValue: fetchFn },
     ],
   });

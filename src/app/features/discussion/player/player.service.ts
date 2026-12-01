@@ -1,3 +1,4 @@
+import { UiBindingsService } from '../../author/ui-bindings.service';
 import {
   DestroyRef,
   Injectable,
@@ -17,7 +18,6 @@ import type {
   TtsAudioFrame,
 } from '../../../leanscope/agent-server.types';
 import type { LeanScopeSessionService } from '../../../leanscope/leanscope-session.service';
-import { APP_ENV } from '../../app-env';
 import type { Clip } from '../model/study.model';
 import { DiscussionUiState } from '../state/discussion-ui.state';
 import { DiscussionService } from '../state/discussion.service';
@@ -82,7 +82,7 @@ interface Request {
  * Plays a recording read from its repository: the personas speak its steps with their voices,
  * from the timeline cursor on, and the cursor follows.
  *
- * The voices come from one session of a carrier choreo (APP_PLAYER_CHOREO_GUID), opened on the
+ * The voices come from one session of a carrier choreo (bound to „Abspielen“ in Author mode), opened on the
  * first play and kept: the agent server's `/speak` route has it say any recorded step in its
  * persona's voice, in any order, without writing anything (agent server ≥ 0.160.0). The session
  * is never continued, so it costs nothing while it waits.
@@ -95,7 +95,7 @@ interface Request {
  */
 @Injectable()
 export class PlayerService {
-  private readonly env = inject(APP_ENV);
+  private readonly bindings = inject(UiBindingsService);
   private readonly ui = inject(DiscussionUiState);
   private readonly discussion = inject(DiscussionService);
   private readonly queue = inject(SpeechQueue);
@@ -122,7 +122,7 @@ export class PlayerService {
   readonly missing = computed(() => {
     const clips = this.discussion.transcript().clips;
     return [
-      ...(this.env.playerChoreoGuid.trim() ? [] : ['APP_PLAYER_CHOREO_GUID in .env']),
+      ...(this.bindings.choreo('player.play') ? [] : ['eine Player-Choreo (im Author-Modus mit „Abspielen“ verknüpfen)']),
       ...(clips.some((clip) => !clip.stepGuid) ? ['eine Aufnahme aus dem Repository'] : []),
     ];
   });
@@ -333,7 +333,7 @@ export class PlayerService {
     const session = this.createSession();
     this.offFrames = session.onFrame((frame) => this.onFrame(frame));
     this.session.set(session);
-    this.starting = session.start({ choreoScenarioGuid: this.env.playerChoreoGuid.trim() }).then(() => {
+    this.starting = session.start({ choreoScenarioGuid: this.bindings.choreo('player.play') }).then(() => {
       if (session.state() === 'error') {
         throw new Error(session.error() ?? 'Die Player-Choreo konnte nicht gestartet werden.');
       }

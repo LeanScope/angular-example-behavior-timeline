@@ -5,10 +5,13 @@ import { InjectionToken, makeEnvironmentProviders, type EnvironmentProviders } f
  * the user signs in (`LeanScopeAuthService`) and the agent server runs sessions on its own keys.
  */
 export interface LeanScopeEnv {
-  /** The `_guid` of the choreo to run (LEANSCOPE_CHOREO_SCENARIO_GUID). */
-  choreoScenarioGuid: string;
-  /** The id of the repository the choreos live in (LEANSCOPE_REPOSITORY_ID). A login names none. */
-  repositoryId: string;
+  /**
+   * The entry choreo the login page preselects (LEANSCOPE_CHOREO_SCENARIO_GUID). Optional: the
+   * user picks the repository and entry choreo after signing in (`LeanScopeConnectionService`).
+   */
+  choreoScenarioGuid?: string;
+  /** The repository the login page preselects (LEANSCOPE_REPOSITORY_ID). Optional, see above. */
+  repositoryId?: string;
   /** The LeanScope login: Supabase project URL (LEANSCOPE_SUPABASE_URL). A public value. */
   supabaseUrl?: string;
   /** The LeanScope login: Supabase anon key (LEANSCOPE_SUPABASE_ANON_KEY). A public value. */
@@ -38,17 +41,14 @@ export function provideLeanScope(config: LeanScopeConfig): EnvironmentProviders 
   return makeEnvironmentProviders([{ provide: LEANSCOPE_CONFIG, useValue: config }]);
 }
 
-/** What is missing before a session can start, as hints for the user. Empty when ready. */
+/**
+ * What the build is missing before anyone can sign in and start a session, as hints for the user.
+ * Empty when ready. The repository and choreo are not part of it: the user picks them at login.
+ */
 export function missingConfig(config: LeanScopeConfig): string[] {
   const missing: string[] = [];
   if (!config.agentServerUrl.trim()) {
     missing.push('agentServerUrl in src/environments/environment.ts');
-  }
-  if (!config.choreoScenarioGuid.trim()) {
-    missing.push('LEANSCOPE_CHOREO_SCENARIO_GUID in .env');
-  }
-  if (!config.repositoryId?.trim()) {
-    missing.push('LEANSCOPE_REPOSITORY_ID in .env');
   }
   if (!config.supabaseUrl?.trim()) {
     missing.push('LEANSCOPE_SUPABASE_URL in .env');

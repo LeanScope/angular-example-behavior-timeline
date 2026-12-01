@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { LEANSCOPE_CONFIG, LEANSCOPE_FETCH } from './leanscope.config';
 import { LeanScopeAuthService } from './leanscope-auth.service';
+import { LeanScopeConnectionService } from './leanscope-connection.service';
 
 /**
- * Reads the configured repository (LEANSCOPE_REPOSITORY_ID) as the signed-in user, without a
+ * Reads the connected repository (`LeanScopeConnectionService`) as the signed-in user, without a
  * session. Every call carries the login JWT as Bearer and `?repositoryId=<id>`, because a login
  * names no repository (see the agent server's tasks/todo-login-jwt-repository-reads.md):
  *
@@ -36,10 +37,11 @@ export class RepositoryResourcesService {
   private readonly config = inject(LEANSCOPE_CONFIG);
   private readonly fetch = inject(LEANSCOPE_FETCH);
   private readonly auth = inject(LeanScopeAuthService);
+  private readonly connection = inject(LeanScopeConnectionService);
 
-  /** True when a user is signed in and a repository is configured, so the reads can be tried. */
+  /** True when a user is signed in and connected to a repository, so the reads can be tried. */
   get available(): boolean {
-    return this.auth.signedIn() && !!this.config.repositoryId?.trim() && !!this.config.agentServerUrl.trim();
+    return this.auth.signedIn() && !!this.connection.repositoryId() && !!this.config.agentServerUrl.trim();
   }
 
   async query<T = unknown>(document: string, variables: Record<string, unknown> = {}): Promise<T> {
@@ -69,7 +71,9 @@ export class RepositoryResourcesService {
   private async call(path: string, init: RequestInit = {}): Promise<Response> {
     const base = this.config.agentServerUrl.replace(/\/+$/, '');
     const bearer = await this.auth.bearer();
-    const repository = encodeURIComponent(this.config.repositoryId.trim());
+    const repositoryId = this.connection.repositoryId();
+    if (!repositoryId) throw new Error('No repository chosen yet.');
+    const repository = encodeURIComponent(repositoryId);
     const res = await this.fetch(`${base}/api/v1/${path}?repositoryId=${repository}`, {
       ...init,
       headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${bearer}` },

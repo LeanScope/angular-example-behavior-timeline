@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import type {
   AnswerPropertySchema,
   PendingQuestion,
@@ -31,9 +32,12 @@ export const INSTRUCTION_KEY = 'innerVoice';
  * The slots this app has a place for, by their key: the field key of the answer, as the facet's
  * `key` (or the override on its relationship) names it. Not by facet guid: one facet (e.g.
  * "Document" or "LeanScope Entity Ref") can back several slots with different key overrides, so
- * only the key tells them apart. Keys are unique within the choreos this app is built for.
+ * only the key tells them apart.
+ *
+ * These are the defaults, for the choreos this app was built with. An author binds a place to
+ * another key in Author mode (`UiBindingsService.slotKeys`, applied with `useSlotKeys`).
  */
-const SLOTS: Record<string, SlotPlace> = {
+const DEFAULT_SLOTS: Record<string, SlotPlace> = {
   brief: { kind: 'zone', zone: 'study-brief' },
   document: { kind: 'zone', zone: 'interview-guide' },
   screener: { kind: 'zone', zone: 'screener' },
@@ -42,11 +46,33 @@ const SLOTS: Record<string, SlotPlace> = {
   participants: { kind: 'cast', role: 'participants' },
 };
 
+/** The default facet key of each place (`placeId` → key). */
+export const DEFAULT_SLOT_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(DEFAULT_SLOTS).map(([key, place]) => [placeId(place), key]),
+);
+
+/** The slots in use: the defaults, with the places an author bound to other keys. */
+const slots = signal<Record<string, SlotPlace>>(DEFAULT_SLOTS);
+
+/** Applies the keys an author bound (`placeId` → facet key); a place not named keeps its default. */
+export function useSlotKeys(bound: Partial<Record<string, string>>): void {
+  const next: Record<string, SlotPlace> = {};
+  for (const [key, place] of Object.entries(DEFAULT_SLOTS)) next[bound[placeId(place)]?.trim() || key] = place;
+  slots.set(next);
+}
+
+/** The facet key the place answers now. */
+export function slotKeyOf(place: PlaceId): string {
+  return Object.entries(slots()).find(([, p]) => placeId(p) === place)?.[0] ?? '';
+}
+
 /**
  * The slots answered in a place of the app, as the support widget is told (`hostSlots`): for a
  * question that asks for exactly one of them it points to the app instead of showing its form.
  */
-export const HOST_SLOT_KEYS: readonly string[] = Object.keys(SLOTS);
+export function hostSlotKeys(): string[] {
+  return Object.keys(slots());
+}
 
 /**
  * The place of a form with these keys, or null: a single-field form by its key, and the director's
@@ -54,7 +80,7 @@ export const HOST_SLOT_KEYS: readonly string[] = Object.keys(SLOTS);
  */
 function placeOfKeys(keys: string[]): SlotPlace | null {
   if (keys.includes(INSTRUCTION_KEY)) return { kind: 'director' };
-  return keys.length === 1 ? (SLOTS[keys[0]] ?? null) : null;
+  return keys.length === 1 ? (slots()[keys[0]] ?? null) : null;
 }
 
 /** The place of the slot a question asks for, or null when the app has none for it. */

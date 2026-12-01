@@ -30,7 +30,7 @@ import { examplesFor } from './examples';
         @if (!analysis.configured) {
           <p class="hint" role="status">
             <ds-icon name="info" />
-            Für die Analyse fehlt noch APP_ANALYSIS_CHOREO_GUID in .env (die Analyse-Choreo der Studie).
+            Für die Analyse fehlt noch die Analyse-Choreo der Studie: im Author-Modus mit dem Reiter „Analyse“ verknüpfen.
           </p>
         } @else if (analysis.entries().length === 0) {
           <section class="welcome">

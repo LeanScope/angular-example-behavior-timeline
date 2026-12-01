@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { DsStatus } from '../../design-system';
 import { BrandService } from '../../design-system/brand.service';
 import { LeanScopeAuthService } from '../../leanscope/leanscope-auth.service';
+import { BindingPicker } from '../author/author-mode';
+import { AccountMenu } from './account-menu';
 import { ShellContext } from './shell-context';
 
 /**
@@ -15,7 +17,7 @@ import { ShellContext } from './shell-context';
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, DsStatus],
+  imports: [RouterOutlet, RouterLink, DsStatus, BindingPicker, AccountMenu],
   host: { '[class.embedded]': 'shell.embedded' },
   template: `
     @if (!shell.embedded) {
@@ -42,10 +44,16 @@ import { ShellContext } from './shell-context';
           }
         </nav>
         @if (shell.status(); as status) {
-          <ds-status class="status" [state]="status.state" [label]="status.label" [title]="status.title ?? null" />
+          <ds-status
+            class="status"
+            [compact]="true"
+            [state]="status.state"
+            [label]="status.label"
+            [title]="status.title ?? null"
+          />
         }
         @if (auth.signedIn()) {
-          <button type="button" class="sign-out" [title]="auth.email()" (click)="signOut()">Abmelden</button>
+          <app-account-menu class="tool" />
         }
         <img class="leanscope" src="leanscope-logo.svg" alt="LeanScope" title="Built on LeanScope" />
       </header>
@@ -53,6 +61,7 @@ import { ShellContext } from './shell-context';
     <main class="content">
       <router-outlet />
     </main>
+    <app-binding-picker />
   `,
   styles: `
     :host {
@@ -139,32 +148,22 @@ import { ShellContext } from './shell-context';
       height: 0.75rem;
       fill: currentColor;
     }
-    // Status light, sign-out and LeanScope logo share the right end: the first of them takes
-    // the free space, whichever are shown.
+    // Status light, the header tools and LeanScope logo share the right end: the first of them
+    // takes the free space, whichever are shown.
     .status,
-    .sign-out,
+    .tool,
     .leanscope {
       margin-left: auto;
     }
-    .status ~ .sign-out,
+    .status ~ .tool,
     .status ~ .leanscope,
-    .sign-out ~ .leanscope {
+    .tool ~ .tool,
+    .tool ~ .leanscope {
       margin-left: 0;
     }
-    .sign-out {
-      flex: none;
-      padding: var(--space-1) var(--space-2);
-      border: 0;
-      border-radius: var(--radius-sm);
-      background: none;
-      color: var(--color-muted);
-      font: inherit;
-      font-size: var(--text-sm);
-      cursor: pointer;
-    }
-    .sign-out:hover {
-      background: var(--color-surface-sunken);
-      color: var(--color-text);
+    .tool {
+      flex: 0 1 auto;
+      min-width: 0;
     }
     .leanscope {
       flex: none;
@@ -197,10 +196,4 @@ export class AppShell {
   protected readonly shell = inject(ShellContext);
   protected readonly brand = inject(BrandService).brand;
   protected readonly auth = inject(LeanScopeAuthService);
-  private readonly router = inject(Router);
-
-  protected signOut(): void {
-    this.auth.signOut();
-    void this.router.navigateByUrl('/login');
-  }
 }

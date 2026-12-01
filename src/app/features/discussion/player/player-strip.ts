@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { Bindable } from '../../author/author-mode';
 import { DsIcon } from '../../../design-system';
 import { blockAt, type PlacedBlock } from '../model/arrangement';
 import { initialsOf, type Clip, type Participant, type Transcript } from '../model/study.model';
@@ -18,9 +19,10 @@ import { PlayerService } from './player.service';
 @Component({
   selector: 'app-player-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DsIcon, LoadingMark],
+  imports: [DsIcon, LoadingMark, Bindable],
   template: `
     <button
+      appBindable="player.play"
       type="button"
       class="toggle"
       [class.busy]="busy()"

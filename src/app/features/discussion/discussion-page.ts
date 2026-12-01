@@ -22,6 +22,8 @@ import { RepositoryResourcesService } from '../../leanscope/repository-resources
 import { SupportWidget } from '../../leanscope/ui/support-widget';
 import { GuideService } from '../guide/guide.service';
 import { APP_ENV, missingAppEnv } from '../app-env';
+import { Bindable } from '../author/author-mode';
+import { UiBindingsService } from '../author/ui-bindings.service';
 import { AnalysisService, MAX_QUESTION } from '../analysis/state/analysis.service';
 import { AnalysisView } from '../analysis/ui/analysis-view';
 import { ShellContext, type ShellStatus } from '../shell/shell-context';
@@ -109,6 +111,7 @@ const STATUS_LABEL: Record<DsStatusState, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AnalysisView,
+    Bindable,
     DsButton,
     DsIcon,
     DsStatus,
@@ -222,11 +225,14 @@ export class DiscussionPage implements OnInit {
     this.recorded() || this.attached() ? [] : missingConfig(this.config),
   );
   /**
-   * The ingest choreo (APP_INGEST_CHOREO_GUID, APP_STUDY_QUERY_GUID) reads documents into the
+   * The ingest choreo (bound to the drop zones in Author mode, plus APP_STUDY_QUERY_GUID) reads documents into the
    * repository. Without it, documents go to the discussion's input slots: they are handed over
    * when the session asks for them (held until then, also before the session runs).
    */
-  private readonly ingestReady = computed(() => missingAppEnv(this.env).length === 0);
+  private readonly bindings = inject(UiBindingsService);
+  private readonly ingestReady = computed(
+    () => missingAppEnv(this.env).length === 0 && !!this.bindings.choreo('study.tab'),
+  );
   protected readonly notice = signal<string | null>(null);
 
   protected readonly study = this.store.study;
@@ -479,7 +485,7 @@ export class DiscussionPage implements OnInit {
    * this browser remembers.
    */
   private async loadBasis(): Promise<void> {
-    const choreo = this.guide.choreos[0];
+    const choreo = this.guide.choreos()[0];
     if (!choreo || !this.resources.available) return;
     void this.readUploadedGuide();
     const run = ++this.basisRun;
@@ -523,7 +529,7 @@ export class DiscussionPage implements OnInit {
 
   /** Reads the Leitfaden the worker wrote for the first choreo's Inventory into the store. */
   private async readUploadedGuide(): Promise<void> {
-    const choreo = this.guide.choreos[0];
+    const choreo = this.guide.choreos()[0];
     if (!choreo) return;
     const count = await this.store.refreshGuide(choreo);
     // A file the worker did not take for a guide keeps saying so, even while an older guide shows.
@@ -838,7 +844,7 @@ export class DiscussionPage implements OnInit {
   }
 
   /**
-   * Fills the recording in from its repository (LEANSCOPE_REPOSITORY_ID): portraits and profiles of its
+   * Fills the recording in from its repository (the connected one): portraits and profiles of its
    * personas (`PERSONAS_BY_GUID`, run as the signed-in user), the
    * stimuli it names by `resourceRef` + `fileRef`, and the guide it names under `sources` when it
    * brings none itself (the source's own `text`, else `GUIDE_BY_GUID`). Its turns are then assigned to that guide's questions by

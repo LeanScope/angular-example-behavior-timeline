@@ -6,10 +6,10 @@ import type {
   SessionResponse,
   SseFrame,
 } from '../../leanscope/agent-server.types';
-import { LEANSCOPE_CONFIG } from '../../leanscope/leanscope.config';
+import { LeanScopeConnectionService } from '../../leanscope/leanscope-connection.service';
 import type { SessionState } from '../../leanscope/leanscope-session.service';
 import { SupportWidget } from '../../leanscope/ui/support-widget';
-import { APP_ENV, EMPTY_APP_ENV } from '../app-env';
+import { ChoreoLinksService } from '../choreo-links/choreo-links.service';
 import { GUIDE_SESSION_FACTORY, GuideService } from './guide.service';
 
 function setup(options: { director?: string; gone?: string; resets?: InventoryResetOutcome[] } = {}) {
@@ -60,12 +60,23 @@ function setup(options: { director?: string; gone?: string; resets?: InventoryRe
     }),
   };
   const widget = { available: true, show: vi.fn(), hide: vi.fn(), anchorTo: vi.fn() };
+  const connection = { repositoryId: signal('1'), choreoScenarioGuid: signal('entry') };
+  // The entry and, through a need, the director choreo (none when `director` is '').
+  const chain = signal(['entry', options.director ?? 'director'].filter(Boolean));
+  const links = {
+    chain,
+    load: vi.fn(async () => undefined),
+    next: (choreo: string | null) => {
+      const index = choreo ? chain().indexOf(choreo) : -1;
+      return index === -1 ? null : (chain()[index + 1] ?? null);
+    },
+  };
   TestBed.configureTestingModule({
     providers: [
       { provide: GUIDE_SESSION_FACTORY, useValue: () => session },
       { provide: SupportWidget, useValue: widget },
-      { provide: LEANSCOPE_CONFIG, useValue: { choreoScenarioGuid: 'entry', repositoryId: '1', agentServerUrl: 'https://server.example' } },
-      { provide: APP_ENV, useValue: { ...EMPTY_APP_ENV, directorChoreoGuid: options.director ?? 'director' } },
+      { provide: LeanScopeConnectionService, useValue: connection },
+      { provide: ChoreoLinksService, useValue: links },
     ],
   });
   const guide = TestBed.inject(GuideService);

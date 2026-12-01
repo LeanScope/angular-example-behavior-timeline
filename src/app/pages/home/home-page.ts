@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LeanScopeConnectionService } from '../../leanscope/leanscope-connection.service';
 import { LEANSCOPE_CONFIG, missingConfig } from '../../leanscope/leanscope.config';
 
 /** Start page: shows whether the app is configured and starts a session. */
@@ -15,10 +16,16 @@ import { LEANSCOPE_CONFIG, missingConfig } from '../../leanscope/leanscope.confi
     </p>
 
     @if (missing.length === 0) {
-      <p>
-        Choreo: <code>{{ config.choreoScenarioGuid }}</code>
-      </p>
-      <a class="button" routerLink="/session">Start session</a>
+      @if (connection.connection(); as connected) {
+        <p>
+          Repository: <code>{{ connected.repositoryName }}</code> · Choreo:
+          <code>{{ connected.choreoTitle }}</code>
+        </p>
+        <a class="button" routerLink="/session">Start session</a>
+      } @else {
+        <p>Sign in and choose a repository and a choreo to start with.</p>
+        <a class="button" routerLink="/login" [queryParams]="{ returnUrl: '/setup' }">Sign in</a>
+      }
     } @else {
       <section class="setup" aria-labelledby="setup-title">
         <h2 id="setup-title">Finish the setup</h2>
@@ -29,8 +36,8 @@ import { LEANSCOPE_CONFIG, missingConfig } from '../../leanscope/leanscope.confi
           }
         </ul>
         <p>
-          Don't know your choreo's guid? Ask your coding agent:
-          <em>"Show me the choreos in my LeanScope repository."</em>
+          The repository and the choreo are chosen after signing in. Don't have a choreo yet? Ask
+          your coding agent: <em>"Show me the choreos in my LeanScope repository."</em>
         </p>
       </section>
     }
@@ -48,5 +55,6 @@ import { LEANSCOPE_CONFIG, missingConfig } from '../../leanscope/leanscope.confi
 })
 export class HomePage {
   protected readonly config = inject(LEANSCOPE_CONFIG);
+  protected readonly connection = inject(LeanScopeConnectionService);
   protected readonly missing = missingConfig(this.config);
 }

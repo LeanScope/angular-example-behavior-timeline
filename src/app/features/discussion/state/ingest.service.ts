@@ -1,7 +1,7 @@
+import { UiBindingsService } from '../../author/ui-bindings.service';
 import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { answerFields } from '../../../leanscope/answer-fields';
 import type { LeanScopeSessionService } from '../../../leanscope/leanscope-session.service';
-import { APP_ENV } from '../../app-env';
 import { StudyStore } from './study.store';
 import { createSession, when } from './session-factory';
 
@@ -44,7 +44,7 @@ const HINT_KEY = 'expectedClass';
  */
 @Injectable()
 export class IngestService {
-  private readonly env = inject(APP_ENV);
+  private readonly bindings = inject(UiBindingsService);
   private readonly injector = inject(Injector);
   private readonly store = inject(StudyStore);
   private readonly sessions = new Set<LeanScopeSessionService>();
@@ -83,9 +83,9 @@ export class IngestService {
     const update = (patch: Partial<IngestJob>) =>
       this._jobs.update((jobs) => jobs.map((j) => (j.id === id ? { ...j, ...patch } : j)));
 
-    const choreo = this.env.ingestChoreoGuid.trim();
+    const choreo = this.bindings.choreo('study.tab');
     if (!choreo) {
-      update({ state: 'error', message: 'APP_INGEST_CHOREO_GUID fehlt in .env.' });
+      update({ state: 'error', message: 'Keine Einlese-Choreo: im Author-Modus mit dem Reiter „Studie“ verknüpfen.' });
       return;
     }
 

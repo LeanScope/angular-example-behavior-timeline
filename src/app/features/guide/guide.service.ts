@@ -14,12 +14,13 @@ import type {
   InventoryResetOutcome,
   InventoryRow,
 } from '../../leanscope/agent-server.types';
-import { LEANSCOPE_CONFIG } from '../../leanscope/leanscope.config';
+import { LeanScopeConnectionService } from '../../leanscope/leanscope-connection.service';
 import { LeanScopeSessionService } from '../../leanscope/leanscope-session.service';
 import { SupportWidget } from '../../leanscope/ui/support-widget';
-import { APP_ENV } from '../app-env';
-import { HOST_SLOT_KEYS } from '../discussion/model/slots';
-import { guideChoreos, inventoryAnswers, nextChoreo } from './chapters';
+import { ChoreoLinksService } from '../choreo-links/choreo-links.service';
+import { hostSlotKeys, useSlotKeys } from '../discussion/model/slots';
+import { UiBindingsService } from '../author/ui-bindings.service';
+import { inventoryAnswers } from './chapters';
 
 /** Makes the guide's session; a test provides its own. */
 export const GUIDE_SESSION_FACTORY = new InjectionToken<() => LeanScopeSessionService>(
@@ -56,7 +57,7 @@ interface RememberedSession {
  * The guide: the persona (e.g. "Thomas") who leads the user through the whole process in the
  * agent server's support widget.
  *
- * It owns one session and runs the guide's choreos (see `chapters.ts`) in it, one after the
+ * It owns one session and runs the guide's choreos (see `choreo-links.ts`) in it, one after the
  * other: when a choreo reaches its authored end, the next one starts and the widget follows. The
  * choreos share one 🍱 Inventory in the repository, so what one remembered is there for the next;
  * the guide reads it from the session's `inventory` frames.
@@ -72,10 +73,14 @@ interface RememberedSession {
 export class GuideService {
   private readonly document = inject(DOCUMENT);
   private readonly widget = inject(SupportWidget);
-  private readonly config = inject(LEANSCOPE_CONFIG);
+  private readonly connection = inject(LeanScopeConnectionService);
+  private readonly links = inject(ChoreoLinksService);
   readonly session = inject(GUIDE_SESSION_FACTORY)();
-  /** The choreos of the guided process, in order. */
-  readonly choreos: readonly string[] = guideChoreos(this.config.choreoScenarioGuid, inject(APP_ENV));
+  /**
+   * The choreos of the guided process, in order: the connected entry choreo, then each choreo that
+   * solves a need arising in the one before (see `choreo-links.ts`). Known after `start()`.
+   */
+  readonly choreos = this.links.chain;
 
   private readonly _choreo = signal<string | null>(null);
   private readonly _inventory = signal<InventoryRow[]>([]);
@@ -110,10 +115,13 @@ export class GuideService {
    */
   readonly pastFirst = computed(() => {
     const choreo = this._choreo();
-    return choreo !== null && choreo !== this.choreos[0];
+    return choreo !== null && choreo !== this.choreos()[0];
   });
 
   constructor() {
+    // The slot keys an author bound (Author mode) decide which questions the app answers itself.
+    const bindings = inject(UiBindingsService);
+    effect(() => useSlotKeys(bindings.slotKeys()));
     this.session.onFrame((frame) => {
       if (frame.event !== 'inventory') return;
       const rows = (frame.data as InventoryFrame | null)?.rows;
@@ -124,7 +132,7 @@ export class GuideService {
     effect(() => {
       if (this.session.state() !== 'ended' || this.session.endReason() !== 'terminal') return;
       untracked(() => {
-        const next = nextChoreo(this.choreos, this._choreo());
+        const next = this.links.next(this._choreo());
         if (!next) return;
         // What this choreo was told goes along to the next one.
         this.carried.set(this.answers());
@@ -154,7 +162,7 @@ export class GuideService {
       this.widget.show(session.sessionToken, {
         theme: theme ?? fromUi.get('theme'),
         themeMode: themeMode ?? fromUi.get('themeMode'),
-        hostSlots: HOST_SLOT_KEYS,
+        hostSlots: hostSlotKeys(),
       });
     });
   }
@@ -164,14 +172,15 @@ export class GuideService {
    * Without one (or when it can't be had any more), starts the process at its first choreo.
    */
   async start(): Promise<void> {
-    const first = this.choreos[0];
+    await this.links.load();
+    const first = this.choreos()[0];
     if (!first) {
       // Nothing configured: the session says what is missing.
       this._choreo.set(null);
       return this.session.start();
     }
     const remembered = this.remembered();
-    if (remembered && this.choreos.includes(remembered.choreoScenarioGuid)) {
+    if (remembered && this.choreos().includes(remembered.choreoScenarioGuid)) {
       this.carried.set(remembered.carried ?? {});
       this._files.set(remembered.files ?? {});
       await this.run(remembered.choreoScenarioGuid, remembered.sessionScenarioGuid);
@@ -201,7 +210,8 @@ export class GuideService {
    * while. When it fails, nothing changes and the outcome says why.
    */
   async resetData(): Promise<InventoryResetOutcome> {
-    if (!this.choreos[0]) return { ok: false, status: 0 };
+    await this.links.load();
+    if (!this.choreos()[0]) return { ok: false, status: 0 };
     if (!this.live()) await this.start();
     let outcome = await this.session.resetInventory();
     for (let tries = 1; !outcome.ok && outcome.status === 409 && outcome.code !== 'unsupported-slot-filling' && tries < RESET_TRIES; tries++) {
@@ -231,8 +241,9 @@ export class GuideService {
     this._inventory.set([]);
     if (!(await this.session.attach(sessionToken))) return;
     const choreo = (await this.session.sessionConfig())?.choreoScenarioGuid;
+    await this.links.load();
     if (this.session.session()?.sessionToken === sessionToken.trim()) {
-      this._choreo.set(choreo && this.choreos.includes(choreo) ? choreo : null);
+      this._choreo.set(choreo && this.choreos().includes(choreo) ? choreo : null);
     }
     await this.session.begin();
   }
@@ -307,7 +318,8 @@ export class GuideService {
   }
 
   private get storageKey(): string {
-    return `${REMEMBERED_KEY}:${this.config.repositoryId.trim()}`;
+    // Per repository and entry choreo: another entry is another process.
+    return `${REMEMBERED_KEY}:${this.connection.repositoryId()}:${this.connection.choreoScenarioGuid()}`;
   }
 
   private remembered(): RememberedSession | null {

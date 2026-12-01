@@ -1,5 +1,32 @@
 # Release notes
 
+## 0.13.0 — 2026-11-30
+
+- **The login page connects to a repository and a choreo.** After signing in, the user picks one
+  of the repositories their login reaches (the agent server's new `GET /api/v1/repositories`)
+  and a root choreo in it: one that no need names as `solvedScenarioRef`
+  (`LeanScopeConnectionService`). The repository is found by name or id in an accessible
+  combobox. The choice lives in the URL (`?repo=<id>&choreo=<guid>`), so a link or bookmark opens
+  the same place, also after signing in; **Wechseln** in the header changes it, and another
+  repository or choreo starts the app afresh.
+  `LEANSCOPE_REPOSITORY_ID` and `LEANSCOPE_CHOREO_SCENARIO_GUID` are optional now and only
+  preselect the choice. Needs an agent server with `GET /api/v1/repositories`.
+- **Follow-up choreos are linked through needs in the repository**, not through `.env`
+  (`features/choreo-links/`): a UserStory whose `originScenarioStepRef` is a step of choreo A and
+  whose `solvedScenarioRef` is choreo B makes B follow A when A reaches its end. A need at an end
+  step wins, then the authored order. Replaces `APP_DIRECTOR_CHOREO_GUID`; in repository 2449
+  the need "Ersten Turn erzeugen" (step "Abschluss" of 🎒) leads to 🎬.
+- **Author mode** (account menu) binds areas of the app to choreos of the repository: the
+  **Studie** tab (ingest choreo), the **Analyse** tab (analysis choreo) and **Abspielen** (player
+  choreo). It binds each document drop zone to the **facet key** whose question it answers,
+  which used to be fixed in `model/slots.ts` (those keys stay the defaults). Bindings are kept in
+  this browser, per repository (`features/author/`).
+- **A calmer header:** the status shows as its light only (the label stays in the tooltip and for
+  screen readers). The repository, Author mode, "Repository wechseln …" (stay signed in, choose
+  repository and entry choreo again) and "Abmelden" are in one account menu that names the
+  connected repository and its id. Replaces `APP_PLAYER_CHOREO_GUID`, `APP_ANALYSIS_CHOREO_GUID` and
+  `APP_INGEST_CHOREO_GUID`; delete those lines and `APP_DIRECTOR_CHOREO_GUID` from your `.env`.
+
 ## 0.12.1 — 2026-11-23
 
 - **Each document slot remembers its own folder** (Chrome, Edge): the slots open the browser's

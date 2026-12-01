@@ -17,13 +17,13 @@
   }
 
   <nav class="tabs" aria-label="Ansicht">
-    <button type="button" [attr.aria-current]="currentView() === 'study' ? 'page' : null" (click)="show('study')">
+    <button type="button" appBindable="study.tab" [attr.aria-current]="currentView() === 'study' ? 'page' : null" (click)="show('study')">
       <ds-icon name="report" /> <span class="tab-label">Studie</span>
     </button>
     <button type="button" [attr.aria-current]="currentView() === 'discussion' ? 'page' : null" (click)="show('discussion')">
       <ds-icon name="users" /> <span class="tab-label">Diskussion</span>
     </button>
-    <button type="button" [attr.aria-current]="currentView() === 'analysis' ? 'page' : null" (click)="show('analysis')">
+    <button type="button" appBindable="analysis.tab" [attr.aria-current]="currentView() === 'analysis' ? 'page' : null" (click)="show('analysis')">
       <ds-icon name="chart" /> <span class="tab-label">Analyse</span>
     </button>
   </nav>

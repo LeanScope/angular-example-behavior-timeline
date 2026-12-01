@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { SlotKeyBindable } from '../../author/author-mode';
 import { DsButton, DsIcon } from '../../../design-system';
 import { LoadingLine } from '../../analysis/ui/loading-line/loading-line';
 import type { RecordingEntry } from '../model/repository-recording';
@@ -15,7 +16,7 @@ const STIMULI = 'image/*,application/pdf';
 @Component({
   selector: 'app-study-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DsButton, DsIcon, DropZone, LoadingLine],
+  imports: [DsButton, DsIcon, DropZone, LoadingLine, SlotKeyBindable],
   template: `
     <div class="intro">
       <h1>Was möchten Sie herausfinden?</h1>
@@ -50,6 +51,7 @@ const STIMULI = 'image/*,application/pdf';
     </div>
 
     <app-drop-zone
+        appSlotKey="study-brief"
       title="Angebot ablegen"
       hint="Word oder Markdown – Ziele und Forschungsfragen werden herausgelesen"
       [accept]="documents"
@@ -138,6 +140,7 @@ const STIMULI = 'image/*,application/pdf';
         </div>
       }
       <app-drop-zone
+        appSlotKey="interview-guide"
         title="Leitfaden"
         [hint]="
           study().guide
@@ -158,6 +161,7 @@ const STIMULI = 'image/*,application/pdf';
         (dismiss)="dismiss.emit($event)"
       />
       <app-drop-zone
+        appSlotKey="screener"
         class="screener"
         [class.minimized]="fromRecording()"
         [attr.inert]="fromRecording() ? '' : null"
@@ -181,6 +185,7 @@ const STIMULI = 'image/*,application/pdf';
         (dismiss)="dismiss.emit($event)"
       />
       <app-drop-zone
+        appSlotKey="stimulus"
         class="wide"
         title="Stimuli"
         [hint]="

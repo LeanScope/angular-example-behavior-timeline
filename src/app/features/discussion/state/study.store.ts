@@ -1,3 +1,4 @@
+import { UiBindingsService } from '../../author/ui-bindings.service';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { LeanScopeSessionService } from '../../../leanscope/leanscope-session.service';
 import { LEANSCOPE_CONFIG } from '../../../leanscope/leanscope.config';
@@ -28,6 +29,7 @@ const HANDED_SECONDS = 30;
 @Injectable()
 export class StudyStore {
   private readonly env = inject(APP_ENV);
+  private readonly bindings = inject(UiBindingsService);
   private readonly agentServerUrl = inject(LEANSCOPE_CONFIG).agentServerUrl;
   // runQuery needs no session of its own: it only uses the server's URL.
   private readonly client = inject(LeanScopeSessionService);
@@ -148,7 +150,8 @@ export class StudyStore {
       this.refreshAgain = true;
       return this.refreshing;
     }
-    const { studyQueryGuid, ingestChoreoGuid } = this.env;
+    const { studyQueryGuid } = this.env;
+    const ingestChoreoGuid = this.bindings.choreo('study.tab');
     if (!studyQueryGuid.trim() || !ingestChoreoGuid.trim()) return Promise.resolve();
     this._loading.set(true);
     this.refreshing = (async () => {

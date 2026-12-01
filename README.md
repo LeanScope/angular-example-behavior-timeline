@@ -34,9 +34,9 @@ conversation and renders a form for each question. Your MVP screens go on top of
 2. **Install:** `npm install`
 3. **Fill in `.env`.** Copy `.env.example` to `.env` and fill it in yourself, not through the
    agent. `.env` is gitignored. It has two parts:
-   - the app's settings (repository id, login URL and anon key, choreo guids). None is a secret.
-     Leave `LEANSCOPE_CHOREO_SCENARIO_GUID` empty for now: your agent tells you its value in
-     step 5.
+   - the app's settings (login URL and anon key). None is a secret. The repository and the
+     choreo are picked after signing in; `LEANSCOPE_REPOSITORY_ID` and
+     `LEANSCOPE_CHOREO_SCENARIO_GUID` only preselect them.
    - secrets for your coding agent's MCP servers (token, LLM keys). They never reach the app.
 4. **Connect your coding agent.** Open the folder in Claude Code (CLI or the VS Code extension).
    `.claude/settings.json` enables the Agent Kit plugin and keeps it up to date: Claude Code pulls
@@ -52,12 +52,12 @@ conversation and renders a form for each question. Your MVP screens go on top of
 
    It follows [AGENTS.md](AGENTS.md):
    1. connect
-   2. pick or model a choreo, and tell you its guid for `LEANSCOPE_CHOREO_SCENARIO_GUID` in `.env`
+   2. pick or model a choreo (you choose it on the login page)
    3. test-run it
    4. propose screens
    5. build them
 6. **Run:** `npm start`, then open http://localhost:4200, sign in with your LeanScope account
-   and click **Start session**. Saving `.env`
+   choose the repository and the choreo to start with, and click **Start session**. Saving `.env`
    while it runs restarts the dev server with the new values.
 
 ## Project layout
@@ -129,10 +129,29 @@ position.
 
 The guide leads through the process as a row of choreos (`src/app/features/guide/`), each run as
 a session of its own: when one reaches its authored end the next one starts and the widget
-follows. The first is `LEANSCOPE_CHOREO_SCENARIO_GUID` (the data basis: documents, moderator,
-participants); the second is `APP_DIRECTOR_CHOREO_GUID` ("🎬 Thomas zeigt, wie man Regie führt":
-one director instruction per turn of the discussion; optional). The choreos reference the same
-🍱 Inventory, so the cast picked in the first is there in the second.
+follows. The first is the entry choreo chosen at login (e.g. the data basis: documents,
+moderator, participants). Each next one is linked to the one before it **by a need in the
+repository** (`src/app/features/choreo-links/`): a UserStory whose `originScenarioStepRef` is a
+step of the running choreo and whose `solvedScenarioRef` is the next choreo. A need at an end step
+(no successors) wins, then the authored order. In the Stadtwerke repository, the need "Ersten Turn
+erzeugen" at the step "Abschluss" of 🎒 leads to "🎬 Thomas zeigt, wie man Regie für einen ersten
+Turn führt". The choreos reference the same 🍱 Inventory, so the cast picked in the first is there
+in the second. The login page offers only root choreos: those no need names as `solvedScenarioRef`.
+
+## Author mode
+
+**Author-Modus** in the account menu (top right) shows what the UI is bound to; a click on an
+outlined element binds it anew (`src/app/features/author/`). Two kinds of binding:
+
+- **An area opens a choreo** (🎬): the **Studie** tab (the ingest choreo that reads the
+  documents in), the **Analyse** tab (the analysis choreo) and **Abspielen** (the player
+  choreo). The choice lists the choreos linked to the entry through needs first.
+- **A slot answers a facet key** (🔑): each document drop zone answers the question that asks for
+  exactly its key (defaults: `brief`, `document`, `screener`, `stimuli`). The choice offers the
+  keys the running choreos asked for, the defaults, or one typed in. The cast tracks of the
+  timeline keep their keys (`moderator`, `participants`) for now.
+
+Bindings are kept in this browser, per repository.
 
 The guide starts with the app and rejoins rather than restarts: the browser remembers the last
 session's scenario (an id, not a token), and the agent server hands that session back. "Tour zurücksetzen" (in the "Studie" view and the timeline's ⋮ menu) deletes the stored data basis (the agent server's `DELETE …/inventory`, 0.168.0 or later) and starts over, so everything is asked again.
@@ -180,24 +199,21 @@ in `leanscope-agent-server`.
 
 ## Replay a choreo from the app
 
-You don't need LeanScope Classic to try a choreo. With these values in `.env`, the red Play
-button on the timeline ("Diskussion starten") creates the session itself:
-
-- `LEANSCOPE_CHOREO_SCENARIO_GUID`: the choreo, e.g. a recorded group discussion
-- `LEANSCOPE_REPOSITORY_ID`: the repository the choreo lives in. You must be signed in with an
-  account that is a member of it; the session then runs on the agent server's own keys.
+You don't need LeanScope Classic to try a choreo. Sign in and choose the repository and the
+choreo (e.g. a recorded group discussion); the red Play button on the timeline ("Diskussion
+starten") then creates the session itself. It runs on the agent server's own keys.
 
 The participants are whoever speaks in the session. Names and portraits come from the session's
 `actors` frame (`LeanScopeSessionService.actors()`), and the first speaker is the moderator.
-`APP_INGEST_CHOREO_GUID` and `APP_STUDY_QUERY_GUID` are only needed for the separate ingest
-choreo and its study query (brief, screener, stimuli). The Leitfaden in the sidebar does not need
+An ingest choreo bound to the **Studie** tab (Author mode) and `APP_STUDY_QUERY_GUID` are only needed
+for the separate ingest choreo and its study query (brief, screener, stimuli). The Leitfaden in the sidebar does not need
 them: it is read from the questions the interview-guide worker writes (see above).
 
 ## Recordings from the repository
 
 A recorded discussion does not need a `.vtt`: the card **Aufzeichnung** under "Studie" (and ⋮ →
 **Aufzeichnung aus LeanScope öffnen …** on the timeline) lists the `Conversation` scenarios of
-the repository (`LEANSCOPE_REPOSITORY_ID`) and shows the one you pick (`?recording=<scenario guid>` in the URL). It is read as the signed-in user through the agent server's
+the connected repository and shows the one you pick (`?recording=<scenario guid>` in the URL). It is read as the signed-in user through the agent server's
 `POST /api/v1/queries` (`src/app/features/discussion/model/repository-recording.ts`):
 
 | What the app shows | Where it comes from |
@@ -223,8 +239,8 @@ an empty timeline the button still starts the discussion; "Diskussion neu starte
 menu.) A live discussion or a `.vtt` can't be played: their phrases are no steps of the repository.
 
 The voices come from one session of a **carrier choreo** in the recording's repository, which
-needs agent server ≥ 0.160.0. Set `APP_PLAYER_CHOREO_GUID` in
-`.env` (per demo: in `demos/<name>/.env`); the voices run on the agent server's ElevenLabs key. Any choreo of that repository works whose scenario has
+needs agent server ≥ 0.160.0. Bind it to **Abspielen** in
+Author mode; the voices run on the agent server's ElevenLabs key. Any choreo of that repository works whose scenario has
 a Config with `autoTransition = false`: its director says one line (one language-model call) and
 then waits, and the app never lets it go on. Attach an AI-model resource to it (e.g. `💬 Claude Sonnet 5.5`): without one, and
 without an OpenAI key, the agent server falls back to a retired Anthropic model and the session
@@ -259,8 +275,15 @@ and the voice from the repository, writes nothing, and streams the audio as `tts
 The app holds no secret. Its user signs in with their LeanScope account
 (`LeanScopeAuthService`, the route guard `authGuard`, the page under `src/app/features/login/`),
 and the login is the Bearer of `POST /api/v1/sessions`. When LeanScope confirms that this user
-reaches `LEANSCOPE_REPOSITORY_ID`, the agent server runs the session on its own LLM keys.
+reaches the chosen repository, the agent server runs the session on its own LLM keys.
 Someone who is not a member of the repository gets no session.
+
+After signing in, the login page asks where to work: the repositories the login reaches (the
+agent server's `GET /api/v1/repositories`) and, in the one picked, the root choreos to start
+with: by name or id in a search field. The choice goes into the URL (`?repo=<id>&choreo=<guid>`,
+`LeanScopeConnectionService`), so a link or bookmark opens the same repository and choreo for
+anyone who reaches it; after signing in, such a link goes straight there. **Wechseln** in the
+header changes it. Nothing about it is stored in the browser.
 
 What is compiled into the JavaScript the browser loads (repository id, choreo guids, the login's
 URL and anon key) is public by nature, so the app can be deployed as a static site.

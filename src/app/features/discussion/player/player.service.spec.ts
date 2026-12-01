@@ -1,8 +1,8 @@
+import { UiBindingsService } from '../../author/ui-bindings.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { SpeakMode, SpeakResult, SseFrame } from '../../../leanscope/agent-server.types';
 import { LEANSCOPE_CONFIG } from '../../../leanscope/leanscope.config';
-import { APP_ENV, EMPTY_APP_ENV } from '../../app-env';
 import type { Clip, Transcript } from '../model/study.model';
 import { DiscussionUiState } from '../state/discussion-ui.state';
 import { DiscussionService } from '../state/discussion.service';
@@ -118,7 +118,10 @@ function setup(
       DiscussionUiState,
       { provide: SpeechQueue, useValue: queue },
       { provide: DiscussionService, useValue: { transcript } },
-      { provide: APP_ENV, useValue: { ...EMPTY_APP_ENV, playerChoreoGuid: options.guid ?? 'player-guid' } },
+      {
+        provide: UiBindingsService,
+        useValue: { choreo: (id: string) => (id === 'player.play' ? (options.guid ?? 'player-guid') : '') },
+      },
       {
         provide: LEANSCOPE_CONFIG,
         useValue: {
@@ -367,7 +370,7 @@ describe('PlayerService', () => {
 
   it('says what is missing and does not play without it', () => {
     const { player, sessions } = setup({ guid: '' });
-    expect(player.missing()).toEqual(['APP_PLAYER_CHOREO_GUID in .env']);
+    expect(player.missing()).toEqual(['eine Player-Choreo (im Author-Modus mit „Abspielen“ verknüpfen)']);
     player.play();
     expect(player.open()).toBe(false);
     expect(sessions.length).toBe(0);

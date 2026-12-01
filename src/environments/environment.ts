@@ -1,5 +1,5 @@
-// App configuration that is safe to commit. The values that depend on your repository (choreo
-// guids, repository id, login) live in `.env` (gitignored, see `.env.example`) or, on a build
+// App configuration that is safe to commit. The login values (and an optional preselected
+// repository and choreo) live in `.env` (gitignored, see `.env.example`) or, on a build
 // server, in its environment variables. None of them is a secret: the user signs in.
 //
 // Coding agents: you may edit this file. Never open, print or edit `.env`.
@@ -24,7 +24,7 @@ const fromEnv: LeanScopeEnv = {
 };
 
 export const environment: { leanscope: LeanScopeConfig; app: AppEnv } = {
-  /** App settings from `.env` (APP_BRAND, APP_INGEST_CHOREO_GUID, APP_STUDY_QUERY_GUID). */
+  /** App settings from `.env` (APP_BRAND, APP_STUDY_QUERY_GUID, APP_DEMO). */
   app: { ...EMPTY_APP_ENV, ...defined?.app },
 
   leanscope: {

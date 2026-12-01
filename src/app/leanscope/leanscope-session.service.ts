@@ -22,6 +22,7 @@ import type {
 } from './agent-server.types';
 import { LEANSCOPE_CONFIG, LEANSCOPE_FETCH, missingConfig } from './leanscope.config';
 import { LeanScopeAuthService } from './leanscope-auth.service';
+import { LeanScopeConnectionService } from './leanscope-connection.service';
 import { facetGuidOf } from './facet-guid';
 import { PendingUploads, type UploadState } from './pending-uploads';
 import { readSseFrames } from './sse-parser';
@@ -64,6 +65,7 @@ export class LeanScopeSessionService {
   private readonly config = inject(LEANSCOPE_CONFIG);
   private readonly fetch = inject(LEANSCOPE_FETCH);
   private readonly auth = inject(LeanScopeAuthService);
+  private readonly connection = inject(LeanScopeConnectionService);
 
   private readonly _state = signal<SessionState>('idle');
   private readonly _steps = signal<Step[]>([]);
@@ -110,13 +112,21 @@ export class LeanScopeSessionService {
   private refreshing: Promise<void> | null = null;
   private refreshAgain = false;
 
-  /** Creates a session for the configured choreo and follows it. Stops a running one first. */
+  /**
+   * Creates a session and follows it. Stops a running one first. Runs the connected entry choreo in
+   * the connected repository (`LeanScopeConnectionService`) unless `overrides` names another choreo.
+   */
   async start(overrides: Partial<SessionRequest> = {}): Promise<void> {
     this.stop();
     const run = this.run;
     const missing = missingConfig(this.config);
     if (missing.length > 0) {
       this.fail(`Missing configuration: ${missing.join('; ')}.`);
+      return;
+    }
+    const repositoryId = this.connection.repositoryId();
+    if (!repositoryId) {
+      this.fail('Choose a repository and a choreo first (on the login page).');
       return;
     }
 
@@ -130,8 +140,8 @@ export class LeanScopeSessionService {
     }
     if (run !== this.run) return;
     const request: SessionRequest = {
-      choreoScenarioGuid: this.config.choreoScenarioGuid.trim(),
-      choreoRepositoryId: this.config.repositoryId.trim(),
+      choreoScenarioGuid: this.connection.choreoScenarioGuid(),
+      choreoRepositoryId: repositoryId,
       autoStart: true,
       ...(this.config.locale ? { locale: this.config.locale } : {}),
       ...overrides,
@@ -588,11 +598,11 @@ async function createErrorMessage(res: Response): Promise<string> {
   switch (res.status) {
     case 401:
     case 403:
-      return `LeanScope did not accept your login for this repository (${res.status}). Sign in again, or check LEANSCOPE_REPOSITORY_ID in .env. ${detail}`;
+      return `LeanScope did not accept your login for this repository (${res.status}). Sign in again, or choose another repository. ${detail}`;
     case 404:
-      return `The choreo was not found (404). Check LEANSCOPE_CHOREO_SCENARIO_GUID in .env. ${detail}`;
+      return `The choreo was not found (404). Choose another choreo. ${detail}`;
     case 422:
-      return `The agent server does not run this session on its own keys (422): your login does not reach repository LEANSCOPE_REPOSITORY_ID. ${detail}`;
+      return `The agent server does not run this session on its own keys (422): your login does not reach the chosen repository. ${detail}`;
     default:
       return `Could not create the session (${res.status}). ${detail}`;
   }
