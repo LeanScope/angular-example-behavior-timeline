@@ -160,7 +160,7 @@ the sidebar, the stimuli, and reading in documents.
 ## Recordings from the repository
 
 A recorded discussion does not need a `.vtt`: the card **Aufzeichnung** under "Studie" (and ⋮ →
-**Aufzeichnung aus LeanScope öffnen …** on the timeline) lists the `Conversation` scenarios of
+**Aufzeichnung aus LeanScope öffnen …** on the timeline) lists the session records of
 the repository (`LEANSCOPE_REPOSITORY_ID`) and shows the one you pick (`?recording=<scenario guid>` in the URL). It is read as the signed-in user through the agent server's
 `POST /api/v1/queries` (`src/app/features/discussion/model/repository-recording.ts`):
 
@@ -170,12 +170,14 @@ the repository (`LEANSCOPE_REPOSITORY_ID`) and shows the one you pick (`?recordi
 | Who speaks | `actorSymbolRef` (a persona guid); `title` is the name |
 | When | `duration.time` is the turn's length; a turn starts where the turns before it end. Without a length it is estimated from the text |
 | The moderator | The speaker whose Group Role `type` is `Moderator`, else the first speaker |
-| Stimuli | A resource a step `HAS` that owns a file, for as long as the steps have it |
+| Stimuli | A resource a step `HAS` or `REFERENCES` that owns a file, for as long as the steps have it |
 | The guide | The resource the scenario attaches that `IS` an `📋 Interview Guide` (markdown in its `description`) |
-| A turn's guide question | The questions its step's topic resource lists, narrowed down by the turn's words |
+| A turn's guide question | The questions its step's topic resource (one it `HAS` or `REFERENCES` without a file) lists, narrowed down by the turn's words |
 
-Session records of the agent server (`customId` `session_…`) are not offered: they carry neither
-lengths nor persona guids. A `.vtt` (drop, import, the bundled demos) still works as before.
+Only session records of the agent server are offered: `customId` `session_…`, type `Session`
+(agent server 0.179.0 on) or a legacy `Conversation`. A plain generated conversation is not
+offered; turn it into a session record with the agent server's **Convert to session** plugin
+(scenario options menu). A `.vtt` (drop, import, the bundled demos) still works as before.
 
 ## Player choreo: hear the discussion
 

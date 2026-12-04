@@ -35,6 +35,8 @@ interface Turn {
   line?: string;
   seconds?: number;
   has?: string[];
+  /** Resources the step `REFERENCES`, as a converted session links them. */
+  refs?: string[];
 }
 
 /** A linear chain in the given order, returned shuffled: the order must come from the refs. */
@@ -49,7 +51,10 @@ function chain(turns: Turn[]): RecordingStepRow[] {
     successorRefs: i < turns.length - 1 ? [turns[i + 1].guid] : [],
     activeSuccessorRef: i < turns.length - 1 ? turns[i + 1].guid : null,
     duration: t.seconds === undefined ? null : { time: { hour: 0, minute: Math.floor(t.seconds / 60), second: t.seconds % 60 } },
-    resourceRelationships_: (t.has ?? []).map((resourceRef) => ({ predicate: 'HAS', resourceRef })),
+    resourceRelationships_: [
+      ...(t.has ?? []).map((resourceRef) => ({ predicate: 'HAS', resourceRef })),
+      ...(t.refs ?? []).map((resourceRef) => ({ predicate: 'REFERENCES', resourceRef })),
+    ],
   }));
   return [...rows].reverse();
 }
@@ -57,20 +62,21 @@ function chain(turns: Turn[]): RecordingStepRow[] {
 const SCENARIO = { guid: '5df7377e', title: 'Stadtwerke Lindenau 1' };
 
 describe('toRecordings', () => {
-  it('offers every conversation, session records included, by title', () => {
+  it('offers only session records, of either generation, by title', () => {
     const data = {
       uxmData: {
         scenarios: [
           { guid: 's-2', title: 'Lindenau 2', customId: null },
-          { guid: 's-x', title: 'Session 2026-11-16 12:19:53', customId: 'session_cY9MTwHt' },
+          { guid: 's-x', title: 'Session 2026-11-16 12:19:53', customId: 'session_cY9MTwHt', type: 'Conversation' },
           { guid: 's-1', title: 'Lindenau 1' },
-          { guid: 's-0', title: ' ' },
+          { guid: 's-o', title: 'Andere', customId: 'study_1' },
+          { guid: 's-n', title: 'Lindenau 3 · Session', customId: 'session_behjPNUc', type: 'Session' },
+          { guid: 's-0', title: ' ', customId: ' SESSION_upper' },
         ],
       },
     };
     expect(toRecordings(data)).toEqual([
-      { guid: 's-1', title: 'Lindenau 1' },
-      { guid: 's-2', title: 'Lindenau 2' },
+      { guid: 's-n', title: 'Lindenau 3 · Session' },
       { guid: 's-0', title: 's-0' },
       { guid: 's-x', title: 'Session 2026-11-16 12:19:53' },
     ]);
@@ -182,6 +188,24 @@ describe('fromScenarioSteps', () => {
       ['b', ['Was fällt Ihnen als Erstes auf? Wohin geht Ihr Blick zuerst?']],
       ['f', ['Was fällt Ihnen als Erstes auf? Wohin geht Ihr Blick zuerst?']],
     ]);
+  });
+
+  it('reads stimuli and topics from REFERENCES links as from HAS', () => {
+    const recording = fromScenarioSteps({
+      scenario: SCENARIO,
+      resources: RESOURCES,
+      steps: chain([
+        { guid: 'a', actor: MAREN, seconds: 10 },
+        { guid: 'b', actor: MAREN, seconds: 10, refs: [OVERVIEW, TOPIC] },
+        { guid: 'c', actor: ERNST, seconds: 10, refs: [OVERVIEW] },
+        { guid: 'd', actor: KARL, seconds: 10, refs: [CAMPAIGN_1] },
+      ]),
+    });
+    expect(recording.files.map((s) => [s.resourceRef, s.start, s.end])).toEqual([
+      [OVERVIEW, 10, 30],
+      [CAMPAIGN_1, 30, 40],
+    ]);
+    expect([...recording.topics]).toEqual([['b', ['Was fällt Ihnen als Erstes auf? Wohin geht Ihr Blick zuerst?']]]);
   });
 
   it('names the guide the scenario attaches as its source', () => {

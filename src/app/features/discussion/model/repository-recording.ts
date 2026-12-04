@@ -4,9 +4,9 @@ import { initialsOf, type Clip, type Guide, type Participant, type Stimulus } fr
 import type { ImportedDiscussion, RecordingSource } from './vtt-import';
 
 /**
- * A recorded discussion read straight from its repository: a `Conversation` scenario whose steps
- * are the turns. No `.vtt` in between, so every turn keeps its step guid, and what a step `HAS`
- * says what was on screen and which guide questions it was about.
+ * A recorded discussion read straight from its repository: a session record of the agent server
+ * whose steps are the turns. No `.vtt` in between, so every turn keeps its step guid, and what a
+ * step `HAS` or `REFERENCES` says what was on screen and which guide questions it was about.
  *
  * The rules are the ones the agent server's export follows (`leanscope-agent-server`,
  * `src/shared/transcript/`), so a recording looks the same read here or from its exported file:
@@ -18,19 +18,20 @@ import type { ImportedDiscussion, RecordingSource } from './vtt-import';
  * - Only a persona's step with text is a turn. Any other step is left out but keeps its recorded
  *   time on the clock. A JSON envelope (`{"kind":"review",…}`) is no text, unless it carries a
  *   `note` (`spokenTextOf`).
- * - A resource a step `HAS` that owns a file was shown during that turn (a stimulus). A step that
+ * - A resource a step `HAS` or `REFERENCES` that owns a file was shown during that turn (a stimulus). A step that
  *   shows nothing neither ends nor extends a span.
  * - A resource without a file is the turn's topic: its `description` lists the guide questions.
  * - The guide is a resource the scenario attaches that `IS` an `📋 Interview Guide`.
  *
- * Session records of the agent server are `Conversation` scenarios too (`customId`
- * `session_<token>`) and are offered like any other recording.
+ * Only session records are offered: `customId` `session_<token>`, written as `type: Session`
+ * (agent server 0.179.0 on) or as a legacy `Conversation`. A plain generated conversation (no
+ * `customId`) is not offered; the agent server's *Convert to session* plugin turns it into one.
  */
 
-/** The recorded discussions of the token's repository. */
+/** The candidate session records of the token's repository; `toRecordings` keeps the `session_…` ones. */
 export const RECORDINGS = `query Recordings($repositoryId: Int!) {
   uxmData(repositoryId: $repositoryId) {
-    scenarios(where: { type: { eq: Conversation } }) {
+    scenarios(where: { type: { in: [Session, Conversation] } }) {
       guid: _guid
       title
       customId
@@ -93,6 +94,10 @@ export const RECORDING_RESOURCES = `query RecordingResources($repositoryId: Int!
 export const INTERVIEW_GUIDE_TYPE = 'e62fbcd0-70ed-4dd6-80a5-c7e9b61256a9';
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE = 200;
+/** The `customId` of an agent server session record, either generation. */
+const SESSION_RECORD = /^session_/i;
+/** The predicates by which a step names what was on screen and its topic. */
+const STEP_RESOURCE = new Set(['HAS', 'REFERENCES']);
 
 export interface RecordingEntry {
   guid: string;
@@ -150,10 +155,11 @@ export type RepositoryRecording = ImportedDiscussion & Required<Pick<ImportedDis
 /** `RepositoryResourcesService.query`. */
 export type RunQuery = (document: string, variables?: Record<string, unknown>) => Promise<unknown>;
 
-/** The recordings to offer, by title: every `Conversation` scenario, session records included. */
+/** The recordings to offer, by title: the session records (`customId` `session_…`) only. */
 export function toRecordings(data: unknown): RecordingEntry[] {
   const rows = (data as { uxmData?: { scenarios?: RecordingScenarioRow[] | null } } | null)?.uxmData?.scenarios ?? [];
   return rows
+    .filter((row) => SESSION_RECORD.test(row.customId?.trim() ?? ''))
     .map((row) => ({ guid: row.guid, title: row.title?.trim() || row.guid }))
     .sort((a, b) => a.title.localeCompare(b.title, 'de', { numeric: true }));
 }
@@ -327,9 +333,10 @@ function lengthOf(step: RecordingStepRow): number | undefined {
   return seconds > 0 ? seconds : undefined;
 }
 
+/** The resources a step `HAS` or `REFERENCES`: a stimulus owns a file, a topic does not. */
 function resourceRefsOf(step: RecordingStepRow): string[] {
   const refs = (step.resourceRelationships_ ?? [])
-    .filter((r) => r.predicate === 'HAS' && r.resourceRef?.trim())
+    .filter((r) => STEP_RESOURCE.has(r.predicate?.trim().toUpperCase() ?? '') && r.resourceRef?.trim())
     .map((r) => r.resourceRef!.trim().toLowerCase());
   return [...new Set(refs)];
 }

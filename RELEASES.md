@@ -1,5 +1,15 @@
 # Release notes
 
+## 0.12.0 — 2026-12-04
+
+- **The recording picker offers only session records.** It lists scenarios whose `customId`
+  starts with `session_`: the new `type: Session` records (leanscope-agent-server 0.179.0 on) and
+  legacy `Conversation` ones. A plain generated conversation is no longer offered; the agent
+  server's *Convert to session* plugin turns it into a session record. `?recording=<guid>` is
+  unchanged.
+- **Steps that `REFERENCES` a resource show it.** A step's stimulus image and topic count when
+  the step links them with `REFERENCES` as well as `HAS`, as converted sessions do.
+
 ## 0.11.1 — 2026-11-26
 
 - **Recordings skip the agent server's JSON envelopes.** A step whose `line` is an envelope
