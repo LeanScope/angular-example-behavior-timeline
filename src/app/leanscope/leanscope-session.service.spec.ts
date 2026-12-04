@@ -197,6 +197,14 @@ describe('LeanScopeSessionService', () => {
     expect(service.error()).toContain('LEANSCOPE_REPOSITORY_ID');
   });
 
+  it('runs a choreo named by the caller without LEANSCOPE_CHOREO_SCENARIO_GUID', async () => {
+    const { server, service } = setup(fakeServer(), { ...config, choreoScenarioGuid: '' });
+    await service.start({ choreoScenarioGuid: 'player-1' });
+    expect(JSON.parse(String(server.calls[0].init?.body)).choreoScenarioGuid).toBe('player-1');
+    expect(service.state()).toBe('working');
+    service.stop();
+  });
+
   it('does not call the server while nobody is signed in', async () => {
     const { server, service } = setup(fakeServer(), config, null);
     await service.start();

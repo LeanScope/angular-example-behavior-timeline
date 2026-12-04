@@ -101,7 +101,9 @@ export class LeanScopeSessionService {
   async start(overrides: Partial<SessionRequest> = {}): Promise<void> {
     this.stop();
     const run = this.run;
-    const missing = missingConfig(this.config);
+    // A choreo named by the caller stands in for LEANSCOPE_CHOREO_SCENARIO_GUID.
+    const choreo = overrides.choreoScenarioGuid?.trim() || this.config.choreoScenarioGuid;
+    const missing = missingConfig({ ...this.config, choreoScenarioGuid: choreo });
     if (missing.length > 0) {
       this.fail(`Missing configuration: ${missing.join('; ')}.`);
       return;
