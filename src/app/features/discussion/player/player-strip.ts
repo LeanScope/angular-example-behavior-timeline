@@ -51,11 +51,10 @@ import { PlayerService } from './player.service';
         (keydown.arrowLeft)="player.seek(ui.cursorTime() - 10)"
         (keydown.arrowRight)="player.seek(ui.cursorTime() + 10)"
       >
-        @for (block of blocks(); track block.code) {
+        @for (block of reached(); track block.code) {
           <span
             class="section"
             [class.current]="block.code === current()?.code"
-            [class.planned]="block.planned"
             [style.left.%]="percent(block.start)"
             [style.width.%]="percent(block.end - block.start)"
             [style.--tone-bg]="'var(--section-' + block.tone + '-bg)'"
@@ -168,9 +167,6 @@ import { PlayerService } from './player.service';
       text-overflow: ellipsis;
       opacity: 0.6;
       transition: opacity var(--motion-base) var(--ease-standard);
-    }
-    .section.planned {
-      opacity: 0.3;
     }
     .section.current {
       opacity: 1;
@@ -301,6 +297,8 @@ export class PlayerStrip {
   protected readonly length = computed(() =>
     Math.max(1, this.transcript().duration, ...this.blocks().map((b) => b.end)),
   );
+  /** Sections not reached yet take no time, so they have no place on the strip. */
+  protected readonly reached = computed(() => this.blocks().filter((b) => !b.planned));
   protected readonly current = computed(() => blockAt(this.blocks(), this.ui.cursorTime()));
   /** A voice is being prepared: the emblem takes the button's place. */
   protected readonly busy = computed(() => this.player.state() === 'preparing');

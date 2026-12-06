@@ -1,5 +1,20 @@
 # Release notes
 
+## 0.13.0 — 2026-12-06
+
+- **Sections not visited take no time.** Guide sections the discussion has not reached are no
+  longer laid out with their planned minutes: the Leitfaden track shows them as letters only,
+  right after the last reached section, so what really happened gets the whole width. The
+  timeline shows real lengths (`m:ss`) for reached sections; the sidebar's sections show no time
+  at all; the player strip shows only reached ones. This also holds before the discussion.
+- **"Zum Anfang".** A quiet icon button left of Play moves the cursor back to 0:00 (also while
+  playing) and scrolls there.
+- **Time markers.** A click in the time axis sets a marker (handle + line); Shift+click adds
+  another one, and `M` while hovering the timeline adds one where the cursor line is. The cursor
+  snaps to markers nearby, a new marker snaps to the cursor, a click on a handle jumps there, and
+  its × (or Delete on the focused handle) removes it. Hovering the axis shows a ghost handle, and
+  resting there explains what a click does. A click in the axis no longer moves the cursor.
+
 ## 0.12.0 — 2026-12-04
 
 - **The recording picker offers only session records.** It lists scenarios whose `customId`

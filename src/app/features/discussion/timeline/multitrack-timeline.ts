@@ -75,6 +75,18 @@ const EDGE_SPEED = 0.012;
  * and roles move to tooltips) and the clips fall back to their titles.
  */
 const NARROW_PX = 56 * 16;
+/** Within this distance (px) the cursor snaps to a marker, and a new marker to the cursor. */
+const SNAP_PX = 8;
+/** Resting this long (ms) on the time axis explains what a click there does. */
+const HINT_DELAY_MS = 800;
+
+/** The visible window (seconds) and where the tracks area sits in the canvas (px). */
+interface Frame {
+  start: number;
+  end: number;
+  left: number;
+  width: number;
+}
 
 /**
  * The multitrack timeline (vis-timeline + vis-data, each Apache-2.0 OR MIT; the peer build): the guide's blocks as the
@@ -131,6 +143,8 @@ export class MultitrackTimeline {
   readonly playDisabled = input(false);
   /** The red Play button: starts the discussion, or plays it once there is something to hear. */
   readonly play = output<void>();
+  /** "Zum Anfang": the cursor back to 0:00. */
+  readonly rewind = output<void>();
   /** "Diskussion neu starten" in the ⋮ menu is off, e.g. for a recording or while one runs. */
   readonly restartDisabled = input(false);
   /** "Diskussion neu starten" in the ⋮ menu. */
@@ -158,6 +172,27 @@ export class MultitrackTimeline {
   protected readonly panning = signal(false);
   /** Too little width for the track heads' names and for full clip texts. */
   protected readonly narrow = signal(false);
+  /** The visible window, measured on every range change: places the markers over vis-timeline. */
+  private readonly frame = signal<Frame | null>(null);
+  /** The semi-transparent handle under the mouse in the time axis (seconds), or null. */
+  private readonly ghostTime = signal<number | null>(null);
+  /** The mouse rests on the time axis: the ghost explains what a click does. */
+  protected readonly ghostHint = signal(false);
+  private hintTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The markers in view, with their position (px within the canvas). */
+  protected readonly markerViews = computed(() => {
+    const frame = this.frame();
+    if (!frame) return [];
+    const preview = this.ui.previewTime();
+    return this.ui.markers()
+      .map((time) => ({ time, x: xIn(frame, time), clock: clockLabel(time), snapped: time === preview }))
+      .filter((m) => m.x >= frame.left && m.x <= frame.left + frame.width);
+  });
+  protected readonly ghost = computed(() => {
+    const frame = this.frame();
+    const time = this.ghostTime();
+    return frame && time !== null ? { x: xIn(frame, time), clock: clockLabel(time) } : null;
+  });
   private edgeFrame = 0;
   private edgeDirection = 0;
   private lastPointerX = 0;
@@ -203,6 +238,7 @@ export class MultitrackTimeline {
     inject(DestroyRef).onDestroy(() => {
       resize.disconnect();
       cancelAnimationFrame(this.edgeFrame);
+      clearTimeout(this.hintTimer);
       this.timeline?.destroy();
     });
 
@@ -287,6 +323,37 @@ export class MultitrackTimeline {
     else this.timeline?.zoomOut(0.5);
   }
 
+  /** "Zum Anfang": the page moves the cursor (also while playing); 0:00 scrolls into view. */
+  protected toStart(): void {
+    this.rewind.emit();
+    const timeline = this.timeline;
+    if (!timeline) return;
+    const { start, end } = timeline.getWindow();
+    if (start.valueOf() > 0 || end.valueOf() < 0) {
+      const range = end.valueOf() - start.valueOf();
+      timeline.setWindow(ms(-0.02 * this.length()), new Date(range - 0.02 * this.length() * 1000), {
+        animation: { duration: 300, easingFunction: 'easeInOutQuad' },
+      });
+    }
+  }
+
+  /** A marker's handle: the cursor jumps to it. */
+  protected jumpTo(time: number): void {
+    this.ui.cursorTime.set(time);
+  }
+
+  /** Over a handle the line shows where a click on it leads. */
+  protected previewMarker(time: number | null): void {
+    this.ui.hoverTime.set(time);
+    if (time !== null) this.hideGhost();
+  }
+
+  protected removeMarker(time: number, event?: Event): void {
+    event?.preventDefault();
+    this.ui.removeMarker(time);
+    this.ui.hoverTime.set(null);
+  }
+
   protected fit(): void {
     this.fittedLength = this.length();
     this.timeline?.setWindow(ms(0), ms(this.fittedLength * 1.02), { animation: false });
@@ -294,7 +361,15 @@ export class MultitrackTimeline {
 
   protected keyDown(event: KeyboardEvent): void {
     const over = this.canvas().nativeElement.matches(':hover');
-    if (event.code !== 'Space' || !over || isTyping(event.target)) return;
+    if (!over || isTyping(event.target)) return;
+    // M: a marker where the line is (it follows the mouse, snapped).
+    if (event.code === 'KeyM' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.repeat) {
+      event.preventDefault();
+      this.ui.addMarker(this.ui.previewTime());
+      this.hideGhost();
+      return;
+    }
+    if (event.code !== 'Space') return;
     event.preventDefault(); // no page scroll
     this.panning.set(true);
   }
@@ -441,15 +516,27 @@ export class MultitrackTimeline {
     timeline.on('mouseMove', (props: { time?: Date; what?: string | null }) => {
       // Over the track heads the line stays on the cursor, so a click there shows where it jumped.
       const overTracks = props.time && props.what && props.what !== 'group-label';
-      this.ui.hoverTime.set(overTracks ? Math.max(0, seconds(props.time!)) : null);
+      const time = overTracks ? Math.max(0, seconds(props.time!)) : null;
+      this.ui.hoverTime.set(time === null ? null : this.snapToMarker(time));
+      if (props.what === 'axis' && time !== null) this.showGhost(this.snapToCursor(time));
+      else this.hideGhost();
     });
     timeline.on('click', (props: { what?: string; group?: string; item?: string; time?: Date; event?: Event }) => {
       if ((props.event?.target as Element | null)?.closest?.('[data-cast-action]')) return;
       if (props.what === 'group-label' && props.group) this.selectTrack(String(props.group));
-      else if ((props.what === 'axis' || props.what === 'background') && props.time && !this.panning()) {
-        this.ui.cursorTime.set(Math.max(0, seconds(props.time)));
+      else if (!props.time || this.panning()) return;
+      else if (props.what === 'axis') {
+        // The time axis sets markers: one by a click, another one with Shift.
+        const time = this.snapToCursor(Math.max(0, seconds(props.time)));
+        if ((props.event as MouseEvent | undefined)?.shiftKey) this.ui.addMarker(time);
+        else this.ui.placeMarker(time);
+        this.hideGhost();
+      } else if (props.what === 'background') {
+        this.ui.cursorTime.set(this.snapToMarker(Math.max(0, seconds(props.time))));
       }
     });
+    // The markers are drawn over vis-timeline: they follow every pan and zoom.
+    timeline.on('rangechange', () => this.measure());
     timeline.on('select', (props: { items: string[] }) => this.selectItem(props.items[0]));
     // vis-timeline has no sticky rows: after every redraw the guide, question and stimuli tracks
     // are shifted down by the scroll offset (--pin, see the SCSS), so they stay at the top while
@@ -462,6 +549,7 @@ export class MultitrackTimeline {
       const axis = host.querySelector<HTMLElement>('.vis-panel.vis-top');
       if (axis) host.style.setProperty('--axis-height', `${axis.offsetHeight}px`);
       keepPinnedVisible(timeline);
+      this.measure();
     });
     const canvas = this.canvas().nativeElement;
     // Capture: the cast buttons answer before vis-timeline sees the click.
@@ -469,6 +557,7 @@ export class MultitrackTimeline {
     canvas.addEventListener('mouseleave', () => {
       this.stopEdgeScroll();
       this.ui.hoverTime.set(null);
+      this.hideGhost();
     });
     canvas.addEventListener('mousemove', (event) => this.edgeScroll(event));
     canvas.addEventListener('mousedown', () => this.stopEdgeScroll());
@@ -513,7 +602,7 @@ export class MultitrackTimeline {
     const rect = center.getBoundingClientRect();
     const after = timeline.getWindow();
     const time = after.start.valueOf() + ((this.lastPointerX - rect.left) / rect.width) * (after.end.valueOf() - after.start.valueOf());
-    this.ui.hoverTime.set(Math.max(0, time / 1000));
+    this.ui.hoverTime.set(this.snapToMarker(Math.max(0, time / 1000)));
     if (after.start.valueOf() !== from) this.edgeFrame = requestAnimationFrame(() => this.edgeStep());
   }
 
@@ -521,6 +610,65 @@ export class MultitrackTimeline {
     this.edgeDirection = 0;
     cancelAnimationFrame(this.edgeFrame);
     this.edgeFrame = 0;
+  }
+
+  // --- Markers ---------------------------------------------------------------------------------
+
+  private measure(): void {
+    const timeline = this.timeline;
+    const center = this.centerPanel();
+    if (!timeline || !center) return;
+    const { start, end } = timeline.getWindow();
+    const rect = center.getBoundingClientRect();
+    const canvas = this.canvas().nativeElement.getBoundingClientRect();
+    this.frame.set({
+      start: start.valueOf() / 1000,
+      end: end.valueOf() / 1000,
+      left: rect.left - canvas.left,
+      width: rect.width,
+    });
+  }
+
+  /** Seconds that `SNAP_PX` stand for at the current zoom. */
+  private snapSeconds(): number {
+    const frame = this.frame();
+    return frame && frame.width > 0 ? (SNAP_PX * (frame.end - frame.start)) / frame.width : 0;
+  }
+
+  /** The nearest marker when `time` is within snapping distance of it, else `time`. */
+  private snapToMarker(time: number): number {
+    const reach = this.snapSeconds();
+    let best = time;
+    let distance = reach;
+    for (const marker of this.ui.markers()) {
+      const d = Math.abs(marker - time);
+      if (d <= distance) {
+        best = marker;
+        distance = d;
+      }
+    }
+    return best;
+  }
+
+  /** A new marker close to the cursor lands exactly on it. */
+  private snapToCursor(time: number): number {
+    const cursor = this.ui.cursorTime();
+    return Math.abs(cursor - time) <= this.snapSeconds() ? cursor : time;
+  }
+
+  private showGhost(time: number): void {
+    // Over an existing marker the ghost would only hide its handle.
+    if (this.ui.markers().some((m) => Math.abs(m - time) <= this.snapSeconds())) return this.hideGhost();
+    this.ghostTime.set(time);
+    this.ghostHint.set(false);
+    clearTimeout(this.hintTimer);
+    this.hintTimer = setTimeout(() => this.ghostHint.set(this.ghostTime() !== null), HINT_DELAY_MS);
+  }
+
+  private hideGhost(): void {
+    clearTimeout(this.hintTimer);
+    this.ghostTime.set(null);
+    this.ghostHint.set(false);
   }
 
   private centerPanel(): HTMLElement | null {
@@ -612,7 +760,12 @@ export class MultitrackTimeline {
     const length = this.length();
     const items: TimelineItem[] = [];
 
+    const pending: PlacedBlock[] = [];
     for (const block of this.blocks()) {
+      if (block.planned) {
+        pending.push(block);
+        continue;
+      }
       items.push({
         id: `block:${block.code}`,
         group: GUIDE,
@@ -620,11 +773,25 @@ export class MultitrackTimeline {
         start: ms(block.start),
         end: ms(block.end),
         content: blockLabel(block),
-        title: `${block.code} ${block.title} · ${block.minutes} min${block.planned ? ' (geplant)' : ''}`,
-        className: `block tone-${block.tone}` + (block.planned ? ' planned' : '') + (block.done ? ' done' : ''),
+        title: `${block.code} ${block.title} · ${clockLabel(block.end - block.start)}`,
+        className: `block tone-${block.tone}` + (block.done ? ' done' : ''),
         selectable: false,
         // 'auto': once the block starts left of the view, its label sticks to the left edge.
         align: 'auto',
+      });
+    }
+    // The blocks not reached yet take no time: their letters, as wide as they are, after the last
+    // reached block.
+    if (pending.length) {
+      items.push({
+        id: 'block:pending',
+        group: GUIDE,
+        type: 'box',
+        start: ms(pending[0].start),
+        content: pendingLabel(pending),
+        title: `Noch nicht besprochen: ${pending.map((b) => `${b.code} ${b.title}`).join(', ')}`,
+        className: 'block pending',
+        selectable: false,
       });
     }
     if (!study.guide) items.push(hint(GUIDE, length, 'Leitfaden (.docx, .md) oder Aufzeichnung (.vtt) hier ablegen'));
@@ -858,7 +1025,7 @@ function clipTitle(title: string): HTMLElement {
   return el;
 }
 
-/** Like the sidebar's block headings: the letter in a pearl (green when done), title, minutes. */
+/** Like the sidebar's block headings: the letter in a pearl (green when done), title, real length. */
 function blockLabel(block: PlacedBlock): HTMLElement {
   const el = document.createElement('span');
   el.className = 'block-label';
@@ -867,9 +1034,26 @@ function blockLabel(block: PlacedBlock): HTMLElement {
   el.append(
     pearl,
     text('span', block.title, 'block-title'),
-    text('span', `${block.minutes} min`, 'block-minutes'),
+    text('span', clockLabel(block.end - block.start), 'block-minutes'),
   );
   return el;
+}
+
+/** The blocks not reached yet: only their letters. */
+function pendingLabel(blocks: PlacedBlock[]): HTMLElement {
+  const el = document.createElement('span');
+  el.className = 'block-label';
+  for (const block of blocks) {
+    const pearl = text('span', block.code, 'pearl');
+    pearl.setAttribute('aria-label', `${block.code} ${block.title}, noch nicht besprochen`);
+    el.append(pearl);
+  }
+  return el;
+}
+
+/** Where `time` lies in the canvas (px). */
+function xIn(frame: Frame, time: number): number {
+  return frame.left + ((time - frame.start) / (frame.end - frame.start)) * frame.width;
 }
 
 function stimulusContent(stimulus: Stimulus): HTMLElement {

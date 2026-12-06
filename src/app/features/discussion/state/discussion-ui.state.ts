@@ -10,6 +10,9 @@ export type DiscussionView = 'study' | 'discussion' | 'analysis';
 export const DETAIL_LEVELS = ['Titel', 'Einzeilig', 'Volltext'] as const;
 export type DetailLevel = 0 | 1 | 2;
 
+/** Markers closer than this (seconds) are the same marker. */
+const MARKER_EPSILON = 0.1;
+
 /** What the user looks at: shared by the sidebar, the timeline, the preview and the detail pane. */
 @Injectable()
 export class DiscussionUiState {
@@ -34,6 +37,11 @@ export class DiscussionUiState {
   readonly hoverTime = signal<number | null>(null);
   /** The timeline cursor (seconds): set by clicking the time axis. */
   readonly cursorTime = signal(0);
+  /**
+   * Time markers (seconds, sorted), set in the time axis: a handle and a line the cursor snaps to,
+   * so the user gets back to a moment quickly.
+   */
+  readonly markers = signal<readonly number[]>([]);
   readonly detailLevel = signal<DetailLevel>(1);
   /**
    * The place where the session's current question is answered (a drop zone or a track head),
@@ -79,6 +87,29 @@ export class DiscussionUiState {
     if (turn && !(turn.start <= this.cursorTime() && this.cursorTime() <= turn.end)) {
       this.cursorTime.set(turn.start);
     }
+  }
+
+  /** The one marker: a plain click in the time axis moves it there (and drops the others). */
+  placeMarker(time: number): void {
+    this.markers.set([Math.max(0, time)]);
+  }
+
+  /** One more marker (Shift+click, `m`); none where one already is. */
+  addMarker(time: number): void {
+    const at = Math.max(0, time);
+    this.markers.update((all) =>
+      all.some((m) => Math.abs(m - at) < MARKER_EPSILON) ? all : [...all, at].sort((a, b) => a - b),
+    );
+  }
+
+  removeMarker(time: number): void {
+    this.markers.update((all) => all.filter((m) => m !== time));
+  }
+
+  /** A new discussion or recording: cursor back to the start, no markers. */
+  resetPosition(): void {
+    this.cursorTime.set(0);
+    this.markers.set([]);
   }
 
   /** The time the preview shows: the hover position, else the cursor. */

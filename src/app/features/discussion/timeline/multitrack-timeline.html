@@ -1,5 +1,14 @@
 <div class="toolbar" role="toolbar" aria-label="Zeitleiste">
-  <!-- Anchored to the end of the track heads' column. -->
+  <!-- Anchored to the end of the track heads' column; "Zum Anfang" sits just left of it. -->
+  <button
+    type="button"
+    class="rewind-button"
+    title="Zum Anfang"
+    aria-label="Zum Anfang"
+    (click)="toStart()"
+  >
+    <ds-icon name="skip-back" />
+  </button>
   <button
     type="button"
     class="play-button"
@@ -87,6 +96,42 @@
       <ds-icon name="plus" />
     </button>
   </div>
+
+  <!-- Markers over vis-timeline: a handle in the time axis, a line across the tracks. -->
+  @for (marker of markerViews(); track marker.time) {
+    <div class="marker" [class.snapped]="marker.snapped" [style.left.px]="marker.x">
+      <button
+        type="button"
+        class="marker-handle"
+        [title]="'Zum Marker springen (' + marker.clock + ')'"
+        [attr.aria-label]="'Zum Marker springen, ' + marker.clock"
+        (click)="jumpTo(marker.time)"
+        (mouseenter)="previewMarker(marker.time)"
+        (mouseleave)="previewMarker(null)"
+        (keydown.delete)="removeMarker(marker.time, $event)"
+        (keydown.backspace)="removeMarker(marker.time, $event)"
+      ></button>
+      <button
+        type="button"
+        class="marker-remove"
+        title="Marker entfernen"
+        aria-label="Marker entfernen"
+        (click)="removeMarker(marker.time)"
+      >
+        <ds-icon name="close" />
+      </button>
+    </div>
+  }
+  @if (ghost(); as g) {
+    <div class="marker ghost" [style.left.px]="g.x" aria-hidden="true">
+      <span class="marker-handle"></span>
+      @if (ghostHint()) {
+        <span class="marker-hint" role="tooltip">
+          Klicken oder <kbd>M</kbd>: Marker setzen ({{ g.clock }}) · <kbd>⇧</kbd>-Klick: weiteren Marker
+        </span>
+      }
+    </div>
+  }
 </div>
 
 @if (castMenu(); as menu) {

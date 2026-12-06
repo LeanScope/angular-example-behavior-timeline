@@ -11,16 +11,19 @@ export interface PlacedBlock {
   minutes: number;
   /** True when every question of the block is done. */
   done: boolean;
-  /** True while the discussion has not reached the block: it shows its planned length. */
+  /**
+   * True while the discussion has not reached the block. It takes no time on the timeline
+   * (start = end): its planned minutes are only a rough guess, and laid out they would squeeze
+   * what really happened.
+   */
   planned: boolean;
 }
 
 /**
- * Where the guide's blocks sit on the timeline. Before the discussion, the blocks follow each
- * other with their planned minutes. Once it runs, a block starts where the moderator opened its
- * first question and ends where the next reached block starts (or the discussion's end); blocks
- * not reached yet follow with their planned length, so the timeline shows how long it may still
- * take — like a live broadcast that runs shorter or longer than planned.
+ * Where the guide's blocks sit on the timeline. A reached block starts where the moderator opened
+ * its first question and ends where the next reached block starts (or the discussion's end).
+ * Blocks not reached yet follow in guide order without a duration, all at the end of the last
+ * reached block (0:00 before the discussion): the timeline shows them as letters only.
  */
 export function arrangeBlocks(guide: Guide | null, transcript: Transcript): PlacedBlock[] {
   if (!guide) return [];
@@ -41,12 +44,10 @@ export function arrangeBlocks(guide: Guide | null, transcript: Transcript): Plac
     return { ...describe(block, transcript), start, end, planned: false };
   });
 
-  let time = placed.at(-1)?.end ?? 0;
+  const time = placed.at(-1)?.end ?? 0;
   for (const block of guide.blocks) {
     if (reachedAt.has(block.code)) continue;
-    const end = time + block.minutes * 60;
-    placed.push({ ...describe(block, transcript), start: time, end, planned: true });
-    time = end;
+    placed.push({ ...describe(block, transcript), start: time, end: time, planned: true });
   }
   return placed;
 }
@@ -61,11 +62,11 @@ function describe(block: GuideBlock, transcript: Transcript) {
   };
 }
 
-/** The block the discussion is in at `time`: the last one that started, if any. */
+/** The block the discussion is in at `time`: the last reached one that started, if any. */
 export function blockAt(blocks: PlacedBlock[], time: number): PlacedBlock | undefined {
   let found: PlacedBlock | undefined;
   for (const block of blocks) {
-    if (block.start <= time && (!found || block.start >= found.start)) found = block;
+    if (!block.planned && block.start <= time && (!found || block.start >= found.start)) found = block;
   }
   return found;
 }

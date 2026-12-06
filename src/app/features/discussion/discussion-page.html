@@ -231,6 +231,7 @@
         (castRemove)="discussion.removeParticipant($event)"
         (castSubmit)="submitCast($event)"
         (play)="play()"
+        (rewind)="player.seek(0)"
         (restart)="startDiscussion()"
         (dropped)="drop($event)"
         (stimulusMoved)="moveStimulus($event)"

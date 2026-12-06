@@ -19,20 +19,20 @@ const transcript = (badges: Transcript['badges'], duration: number): Transcript 
 });
 
 describe('arrangeBlocks', () => {
-  it('lays out the plan before the discussion', () => {
+  it('gives blocks no time before the discussion', () => {
     expect(arrangeBlocks(guide, transcript([], 0)).map((b) => [b.code, b.start, b.end, b.planned])).toEqual([
-      ['A', 0, 600, true],
-      ['B', 600, 1500, true],
-      ['C', 1500, 1800, true],
+      ['A', 0, 0, true],
+      ['B', 0, 0, true],
+      ['C', 0, 0, true],
     ]);
   });
 
-  it('aligns reached blocks to the discussion and appends the rest with planned length', () => {
+  it('aligns reached blocks to the discussion and appends the rest without a duration', () => {
     const blocks = arrangeBlocks(guide, transcript([{ questionKey: 'q_a', start: 0 }, { questionKey: 'q_b', start: 120 }], 200));
     expect(blocks.map((b) => [b.code, b.start, b.end, b.planned])).toEqual([
       ['A', 0, 120, false],
       ['B', 120, 200, false],
-      ['C', 200, 500, true],
+      ['C', 200, 200, true],
     ]);
   });
 
@@ -55,11 +55,11 @@ describe('arrangeBlocks', () => {
 describe('blockAt', () => {
   const blocks = arrangeBlocks(guide, transcript([{ questionKey: 'q_a', start: 10 }, { questionKey: 'q_b', start: 120 }], 200));
 
-  it('is the last block that started', () => {
+  it('is the last reached block that started', () => {
     expect(blockAt(blocks, 5)).toBeUndefined();
     expect(blockAt(blocks, 10)?.code).toBe('A');
     expect(blockAt(blocks, 150)?.code).toBe('B');
-    expect(blockAt(blocks, 9999)?.code).toBe('C');
+    expect(blockAt(blocks, 9999)?.code).toBe('B');
     expect(blockAt([], 0)).toBeUndefined();
   });
 });

@@ -383,7 +383,7 @@ export class DiscussionPage implements OnInit {
       void this.store.refresh();
       const token = this.sessionToken()?.trim();
       if (token) {
-        this.ui.cursorTime.set(0);
+        this.ui.resetPosition();
         void this.discussion.attach(token);
       }
     }
@@ -445,7 +445,7 @@ export class DiscussionPage implements OnInit {
   }
 
   protected startDiscussion(): void {
-    this.ui.cursorTime.set(0);
+    this.ui.resetPosition();
     void this.discussion.start();
   }
 
@@ -527,7 +527,7 @@ export class DiscussionPage implements OnInit {
     this.fileUrls.forEach((url) => URL.revokeObjectURL(url));
     this.fileUrls = [];
     this.notice.set(null);
-    this.ui.cursorTime.set(0);
+    this.ui.resetPosition();
     this.recordedTitle.set(null);
     this.discussion.clearRecorded();
     this.store.load(EMPTY_STUDY);
@@ -605,7 +605,7 @@ export class DiscussionPage implements OnInit {
   /** Shows a recording (from a file or the repository) and fills it in from its repository. */
   private showImported(imported: ImportedDiscussion): Promise<void> {
     this.notice.set(null);
-    this.ui.cursorTime.set(0);
+    this.ui.resetPosition();
     this.recordedTitle.set(imported.title);
     this.store.load(imported.study);
     this.discussion.showRecorded(imported.transcript, imported.moderator);

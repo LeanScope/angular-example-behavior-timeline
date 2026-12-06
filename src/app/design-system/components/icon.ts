@@ -20,6 +20,7 @@ const PATHS: Record<string, string> = {
   'text-line': 'M4 12h16',
   play: 'M8 5.5v13l10.5-6.5z',
   pause: 'M8 5.5v13M16 5.5v13',
+  'skip-back': 'M6 6v12M18 6.5v11L9.5 12z',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   filter: 'M4 5h16l-6 7v6l-4 2v-8z',
   table: 'M4 5h16v14H4zM4 10h16M10 5v14',

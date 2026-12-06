@@ -22,6 +22,7 @@ import {
 } from '../model/study.model';
 import { BrokenImages } from '../shared/broken-images';
 import { DiscussionUiState } from '../state/discussion-ui.state';
+import { clockLabel } from '../timeline/time-format';
 
 /**
  * The guide's interview questions (not the research questions), grouped by block and coded with
@@ -40,8 +41,13 @@ import { DiscussionUiState } from '../state/discussion-ui.state';
   template: `
     <div class="head">
       <h2><ds-icon name="book" /> Leitfaden</h2>
-      @if (guide(); as g) {
-        <span class="count">{{ questionCount() }} Fragen · {{ g.totalMinutes }} min</span>
+      @if (guide()) {
+        <span class="count"
+          >{{ questionCount() }} Fragen
+          @if (transcript().duration > 0) {
+            · {{ clock(transcript().duration) }}
+          }
+        </span>
       }
     </div>
 
@@ -61,7 +67,7 @@ import { DiscussionUiState } from '../state/discussion-ui.state';
               @if (blockDone(block)) {
                 <span class="visually-hidden">(erledigt)</span>
               }
-              {{ block.title }} <span class="minutes">{{ block.minutes }} min</span>
+              {{ block.title }}
             </h3>
             <ul>
               @for (q of block.questions; track q.key) {
@@ -152,8 +158,7 @@ import { DiscussionUiState } from '../state/discussion-ui.state';
       font-size: var(--text-md);
     }
     .count,
-    .meta,
-    .minutes {
+    .meta {
       color: var(--color-muted);
       font-size: var(--text-xs);
       font-weight: 400;
@@ -410,6 +415,8 @@ export class QuestionSidebar {
   protected readonly ui = inject(DiscussionUiState);
   protected readonly images = inject(BrokenImages);
   protected readonly initials = initialsOf;
+  protected readonly clock = clockLabel;
+
   /** Portrait URL by participant guid. */
   protected readonly portraits = computed(
     () => new Map(this.participants().map((p) => [p.guid, p.imageUrl] as const)),
