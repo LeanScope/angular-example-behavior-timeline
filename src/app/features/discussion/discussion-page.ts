@@ -273,7 +273,7 @@ export class DiscussionPage implements OnInit {
   protected readonly startDisabled = computed(
     () => this.recorded() || this.discussion.running() || this.missing().length > 0,
   );
-  /** The red button starts the discussion; once there are phrases, it plays them. */
+  /** The accent Play button starts the discussion; once there are phrases, it plays them. */
   protected readonly playLabel = computed(() => {
     if (!this.hasClips()) return 'Diskussion starten';
     const missing = this.player.missing();
@@ -449,7 +449,7 @@ export class DiscussionPage implements OnInit {
     void this.discussion.start();
   }
 
-  /** The red button: starts the discussion, or opens player mode once there is something to hear. */
+  /** The accent Play button: starts the discussion, or opens player mode once there is something to hear. */
   protected play(): void {
     if (!this.hasClips()) return this.startDiscussion();
     this.morph(() => this.player.play());

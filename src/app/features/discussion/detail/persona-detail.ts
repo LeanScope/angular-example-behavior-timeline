@@ -297,7 +297,7 @@ const OCEAN_LABELS: { key: keyof Ocean; label: string }[] = [
       background: var(--color-accent);
       color: var(--color-accent-contrast);
     }
-    /* Speaking at the preview time: the red ring of the Panelroom frame. */
+    /* Speaking at the preview time: the accent ring of the Panelroom frame. */
     .avatar.live {
       box-shadow: 0 0 0 3px var(--color-accent);
     }
@@ -548,7 +548,7 @@ export class PersonaDetail {
       moderator: true,
     };
   });
-  /** The track of whoever speaks at the preview time (their portrait gets the red ring). */
+  /** The track of whoever speaks at the preview time (their portrait gets the accent ring). */
   protected readonly speakingTrack = computed(() => {
     const clip = this.speaking();
     return clip ? trackOf(clip) : null;

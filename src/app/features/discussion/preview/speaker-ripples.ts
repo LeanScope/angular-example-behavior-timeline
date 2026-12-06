@@ -12,7 +12,7 @@ const MAX_RIPPLES = 12;
 
 /**
  * The rings of the busy mark (app-loading-mark) around a speaker's portrait: they grow out from under it,
- * thin out and fade, turning from red into the speaker's colour (`--persona-color`) on the way.
+ * thin out and fade, turning from the accent colour into the speaker's colour (`--persona-color`) on the way.
  * Without a voice they beat evenly; with one, every syllable sends out a ring and its echo, as big
  * and strong as the syllable is loud. Place it in the portrait's frame; it takes the size of `--seat`
  * and steps over the frame's `--frame-border`.

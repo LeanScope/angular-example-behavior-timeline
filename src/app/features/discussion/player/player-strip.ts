@@ -11,7 +11,7 @@ import { PlayerService } from './player.service';
 
 /**
  * The bottom of player mode: Play/Pause, and the whole guide as one row of sections, shrunk to
- * the width, with the red cursor on it. The mouse over the row shows a second, light cursor with
+ * the width, with the accent cursor on it. The mouse over the row shows a second, light cursor with
  * what happens there (time, section, who says what); a click jumps there. While a voice is being
  * prepared, the button is the animated busy mark (a click still pauses).
  */

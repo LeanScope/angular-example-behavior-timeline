@@ -183,8 +183,8 @@ import { SpeakerRipples } from './speaker-ripples';
       transform: translateX(calc(var(--focus, 0) * -1 * (var(--seat) + var(--seat-gap))));
       transition: transform var(--roll) var(--ease-standard);
     }
-    /* The fixed frame every speaker rolls into: a red ring inside the portrait while someone speaks,
-       from which rings ripple outwards, turning from red into the speaker's colour as they fade. */
+    /* The fixed frame every speaker rolls into: an accent ring inside the portrait while someone speaks,
+       from which rings ripple outwards, turning from the accent colour into the speaker's colour as they fade. */
     .frame {
       position: relative;
       z-index: 1;
@@ -406,7 +406,7 @@ import { SpeakerRipples } from './speaker-ripples';
       display: block;
       overflow-y: auto;
     }
-    /* What is said under the red line, as a bubble like on the timeline. */
+    /* What is said under the cursor line, as a bubble like on the timeline. */
     .line.bubble {
       background: var(--color-surface-sunken);
       color: var(--color-text);

@@ -22,14 +22,14 @@ import {
 } from '../model/study.model';
 import { BrokenImages } from '../shared/broken-images';
 import { DiscussionUiState } from '../state/discussion-ui.state';
-import { clockLabel } from '../timeline/time-format';
+import { durationLabel } from '../timeline/time-format';
 
 /**
  * The guide's interview questions (not the research questions), grouped by block and coded with
  * coloured badges, one open at a time. A question every participant has answered is ticked.
  * Opening a question highlights its badges on the timeline; a badge on the timeline scrolls it
  * into view here.
- * One red dot on the chain marks where the timeline is (the hover position while scrubbing, else
+ * One accent-coloured dot on the chain marks where the timeline is (the hover position while scrubbing, else
  * the cursor): it sits on that moment's question, which is kept in view.
  * Hovering the chain scrubs the other way round: the dot jumps to the asked question nearest the
  * mouse and the timeline shows where it was asked; a click there moves the cursor to it.
@@ -45,7 +45,7 @@ import { clockLabel } from '../timeline/time-format';
         <span class="count"
           >{{ questionCount() }} Fragen
           @if (transcript().duration > 0) {
-            · {{ clock(transcript().duration) }}
+            · {{ duration(transcript().duration) }}
           }
         </span>
       }
@@ -267,7 +267,7 @@ import { clockLabel } from '../timeline/time-format';
       border-radius: var(--radius-pill);
       background: var(--color-bg);
     }
-    /* Asked: a filled grey pearl. Only the cursor's dot is red. */
+    /* Asked: a filled grey pearl. Only the cursor's dot takes the accent colour. */
     h3 + ul > li[data-state='asked']::before {
       background: var(--color-border);
     }
@@ -283,7 +283,7 @@ import { clockLabel } from '../timeline/time-format';
       width: 0.5rem;
       height: 0.5rem;
       border-radius: var(--radius-pill);
-      background: var(--color-danger);
+      background: var(--color-accent);
       box-shadow: 0 0 0 2px var(--color-bg);
       pointer-events: none;
       transition: transform 0.35s ease-in-out;
@@ -415,7 +415,7 @@ export class QuestionSidebar {
   protected readonly ui = inject(DiscussionUiState);
   protected readonly images = inject(BrokenImages);
   protected readonly initials = initialsOf;
-  protected readonly clock = clockLabel;
+  protected readonly duration = durationLabel;
 
   /** Portrait URL by participant guid. */
   protected readonly portraits = computed(

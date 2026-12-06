@@ -137,11 +137,11 @@ export class MultitrackTimeline {
   readonly importVtt = output<void>();
   /** "Aufzeichnung aus LeanScope öffnen…": pick a recording of the connected repository. */
   readonly openRecording = output<void>();
-  /** What the red Play button says, e.g. "Diskussion starten". */
+  /** What the accent Play button says, e.g. "Diskussion starten". */
   readonly playLabel = input('Diskussion starten');
   /** The Play button is off, e.g. while a discussion runs or the setup is incomplete. */
   readonly playDisabled = input(false);
-  /** The red Play button: starts the discussion, or plays it once there is something to hear. */
+  /** The accent Play button: starts the discussion, or plays it once there is something to hear. */
   readonly play = output<void>();
   /** "Zum Anfang": the cursor back to 0:00. */
   readonly rewind = output<void>();
@@ -204,9 +204,9 @@ export class MultitrackTimeline {
   private readonly groups = new DataSet<TimelineGroup>();
   private fittedLength = 0;
 
-  /** The clip under the red line (the cursor, or the mouse while it is over the tracks). */
+  /** The clip under the cursor line (the cursor, or the mouse while it is over the tracks). */
   private readonly activeClip = computed(() => clipAt(this.transcript().clips, this.ui.previewTime())?.guid ?? null);
-  /** The track of the clip under the red line: its avatar gets the red inner ring. */
+  /** The track of the clip under the cursor line: its avatar gets the accent inner ring. */
   private readonly activeTrack = computed(() => {
     const guid = this.activeClip();
     const clip = this.transcript().clips.find((c) => c.guid === guid);
@@ -260,7 +260,7 @@ export class MultitrackTimeline {
 
     effect(() => sync(this.groups, this.buildGroups()));
     effect(() => sync(this.items, this.buildItems()));
-    // The speaker's avatar under the red line: toggled on the label element, so the groups (and
+    // The speaker's avatar under the cursor line: toggled on the label element, so the groups (and
     // their portraits) are not rebuilt on every turn. A rebuild sets it from the start.
     effect(() => {
       const track = this.activeTrack();
@@ -268,7 +268,7 @@ export class MultitrackTimeline {
         head.classList.toggle('speaking', head.dataset['track'] === track);
       }
     });
-    // The bubble under the red line turns red. Only the two clips that change are updated: this
+    // The bubble under the cursor line takes the accent colour. Only the two clips that change are updated: this
     // runs on every mouse move across a turn boundary.
     let shown: string | null = null;
     effect(() => {
@@ -298,7 +298,7 @@ export class MultitrackTimeline {
       // Track heights come from CSS; let vis-timeline measure them again.
       queueMicrotask(() => this.timeline?.redraw());
     });
-    // The red line follows the mouse while it is over the timeline, then returns to the cursor.
+    // The cursor line follows the mouse while it is over the timeline, then returns to the cursor.
     effect(() => {
       const time = this.ui.previewTime();
       this.timeline?.setCustomTime(ms(time), 'cursor');
@@ -598,7 +598,7 @@ export class MultitrackTimeline {
     const next = Math.min(highest, Math.max(lowest, from + step));
     if (next === from) return;
     timeline.setWindow(new Date(next), new Date(next + range), { animation: false });
-    // The red line stays under the mouse while the content moves.
+    // The cursor line stays under the mouse while the content moves.
     const rect = center.getBoundingClientRect();
     const after = timeline.getWindow();
     const time = after.start.valueOf() + ((this.lastPointerX - rect.left) / rect.width) * (after.end.valueOf() - after.start.valueOf());

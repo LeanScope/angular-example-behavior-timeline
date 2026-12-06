@@ -692,7 +692,7 @@ app-multitrack-timeline {
       }
     }
 
-    // Speaking under the red line: a red ring inside, over the portrait.
+    // Speaking under the cursor line: an accent ring inside, over the portrait.
     &.speaking .avatar::after {
       content: '';
       position: absolute;
@@ -1086,7 +1086,7 @@ app-multitrack-timeline {
       --clip-bg: var(--color-border);
     }
 
-    // The bubble under the red line, whoever speaks.
+    // The bubble under the cursor line, whoever speaks.
     &.active {
       --clip-bg: var(--color-accent);
       --clip-ink: var(--color-accent-contrast);
